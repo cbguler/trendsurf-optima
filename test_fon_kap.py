@@ -10,6 +10,11 @@ import kap_risk as K
 import kap_risk_tarama as T
 import uyari_katmani as U
 
+# v2.0.7.441/442: bu test yas/KAP carpanini sinar; beklenen skorlar sabit volatilite bantlariyla hesaplandi.
+# Kategori ici esikler (repo CSV'sinden) sonucu degistirmesin diye bos esik sozlugu ayarlanir -> sabit bantlar.
+import scoring as _S_vol
+_S_vol.vol_esiklerini_ayarla({})
+
 BUGUN = dt.date(2026, 10, 10)
 _n = {"ok": 0}
 
