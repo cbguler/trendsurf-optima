@@ -66,7 +66,8 @@ def _skor_hesapla(row) -> float:
     rsi = float(row.get("RSI", 50) or 50)
     ret1m = float(row.get("Ret1M", 0) or 0)
     vol = float(row.get("Vol", 30) or 30)
-    return _optima_score_fn(rsi, ret1m, vol=vol, has_fundamental=False)
+    return _optima_score_fn(rsi, ret1m, vol=vol, has_fundamental=False,
+                            kategori=row.get("Kategori"), tur=row.get("Tur"))   # v2.0.7.441
 
 
 MAKS_GETIRI_YASI_GUN = 10

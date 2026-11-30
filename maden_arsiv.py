@@ -231,7 +231,7 @@ def ozet(closes: pd.Series):
         from scoring import optima_score
         rsi = _rsi(closes)
         vol = _vol_yillik(closes)
-        taban = optima_score(rsi, ret, vol=vol, has_fundamental=False)
+        taban = optima_score(rsi, ret, vol=vol, has_fundamental=False, kategori="MADEN")   # v2.0.7.441
         skor = max(0.0, min(100.0, round(taban + _dd_duzeltmesi(closes), 1)))
         return {"son": float(closes.iloc[-1]), "rsi": rsi, "ret1m": ret, "vol": vol,
                 "skor": skor, "n": int(len(closes)), "son_tarih": closes.index[-1].strftime("%Y-%m-%d")}

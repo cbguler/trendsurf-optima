@@ -1417,6 +1417,18 @@ def calc_macd(s):
 from scoring import _teknik_alt_skor, _temel_alt_skor, optima_score, get_signal, optima_score_breakdown, sinyal_sinirla
 
 
+def _skor_grubu(row) -> dict:
+    """v2.0.7.441: skor fonksiyonlarina varligin volatilite karsilastirma grubu (kategori, fon turu).
+    Volatilite puani artik kendi grubu icindeki sirasina gore verilir (scoring.vol_esikleri)."""
+    try:
+        if row is None:
+            return {}
+        _g = row.get if hasattr(row, "get") else (lambda k, d=None: d)
+        return {"kategori": _g("Kategori"), "tur": _g("Tur")}
+    except Exception:
+        return {}
+
+
 # ══ BASLA: TEDBIR_SINYAL ═══════════════════════════════════════════════════════════════
 # v2.0.7.371 (8 Ekim 2026, Bahri'nin bulgusu - DFI): tedbirli/islem kapali bir varlik tabloda
 # "TUT IZLE", detayda "NET SAT" gosteriyordu. Kok neden: get_signal() skor<40 iken TRENDE bakar;
@@ -1841,7 +1853,7 @@ def _render_skor_pasta_grafigi(d, row, key_prefix="det"):
         _parcalar = optima_score_breakdown(
             float(d.get("rsi", 50)), float(d.get("ret1m", 0)),
             vol=float(d.get("vol", 30)), has_fundamental=_has_fund,
-            pb=_pb, pe=_pe, dy=_dy)
+            pb=_pb, pe=_pe, dy=_dy, **_skor_grubu(row))
         _parcalar = {k: v for k, v in _parcalar.items() if v > 0}
         if not _parcalar:
             st.caption("Skor bileşimi için yeterli veri yok.")
@@ -1924,7 +1936,7 @@ def enrich(row, period="1y", pre_fetched_hist=None):
     csv_rsi   = float(row.get("RSI",50))
     csv_ret1m = float(row.get("Ret1M",0))
     csv_vol   = float(row.get("Vol",30) or 30)
-    base_score = optima_score(csv_rsi, csv_ret1m, csv_vol)
+    base_score = optima_score(csv_rsi, csv_ret1m, csv_vol, **_skor_grubu(row))
 
     hist = pre_fetched_hist if pre_fetched_hist is not None else get_hist(t,yfs,cat,period)
     trend,ret3m,macd_v,macd_s="YUKSELIS" if csv_ret1m>=0 else "DUSUS",0.0,0.0,0.0
@@ -2051,7 +2063,7 @@ def live_optima_score(row, period="1mo"):
         return float(_fallback)
     try:
         return float(optima_score(float(row.get("RSI", 50)), float(row.get("Ret1M", 0)),
-                                   vol=float(row.get("Vol", 30) or 30)))
+                                   vol=float(row.get("Vol", 30) or 30), **_skor_grubu(row)))
     except Exception:
         return 0.0
 
@@ -5072,7 +5084,7 @@ if _beklenti_ayarlar:
                 has_fundamental=any(
                     v is not None and str(v) != "nan" and float(v or 0) > 0
                     for v in (r.get("PB"), r.get("PE"), r.get("DY"))),
-                pb=r.get("PB"), pe=r.get("PE"), dy=r.get("DY")),
+                pb=r.get("PB"), pe=r.get("PE"), dy=r.get("DY"), **_skor_grubu(r)),
             axis=1)
 
     _etkilenen_kategoriler = [k for k, v in _beklenti_kategori_ayar.items() if v != 0]
@@ -7040,7 +7052,7 @@ if page=="Ana Sayfa":
                             teknik_skor = _teknik_alt_skor(
                                 _csv_rsi if _csv_rsi is not None else 50.0,
                                 _csv_ret1m if _csv_ret1m is not None else 0.0,
-                                _csv_vol if _csv_vol is not None else 30.0)
+                                _csv_vol if _csv_vol is not None else 30.0, **_skor_grubu(sel_row_ana))
                             fund_skor = _temel_alt_skor(_csv_pb, _csv_pe, _csv_dy)
                             # v2.0.7.107 (Bahri'nin talebi): hacim/DD ayari
                             # artik Teknik Skor'un icine katlaniyor - ayri,
@@ -7055,9 +7067,9 @@ if page=="Ana Sayfa":
                             # birebir tutuyordu).
                             teknik_skor = teknik_skor + (combined - teknik_skor - fund_skor)
                         else:
-                            teknik_skor = _teknik_alt_skor(d["rsi"], d["ret1m"], d["vol"])
+                            teknik_skor = _teknik_alt_skor(d["rsi"], d["ret1m"], d["vol"], **_skor_grubu(sel_row_ana))
                             fund_skor = _temel_alt_skor(pb, pe, dy)
-                            tech_with_fund = optima_score(d["rsi"], d["ret1m"], d["vol"], True, pb, pe, dy)
+                            tech_with_fund = optima_score(d["rsi"], d["ret1m"], d["vol"], True, pb, pe, dy, **_skor_grubu(sel_row_ana))
                             _total_adj = d.get("total_adj", d.get("score_adj", 0))
                             teknik_skor = teknik_skor + _total_adj
                             combined = max(0, min(100, round(tech_with_fund + _total_adj, 1)))
@@ -7266,7 +7278,7 @@ if page=="Ana Sayfa":
             _parcalar_o = optima_score_breakdown(
                 float(_or.get("RSI", 50) or 50), float(_or.get("1A Getiri %", 0) or 0),
                 vol=float(_row_o.get("Vol", 30) or 30), has_fundamental=_has_fund_o,
-                pb=_pb_o, pe=_pe_o, dy=_dy_o)
+                pb=_pb_o, pe=_pe_o, dy=_dy_o, **_skor_grubu(_row_o))
             _toplam_agirlik_bilesim += _agirlik_o
             for _k_o, _v_o in _parcalar_o.items():
                 _agirlikli_bilesim[_k_o] = _agirlikli_bilesim.get(_k_o, 0.0) + _v_o * _agirlik_o
@@ -8029,16 +8041,16 @@ elif page=="Portföyüm":
                         _teknik_skor = _teknik_alt_skor(
                             _csv_rsi2 if _csv_rsi2 is not None else 50.0,
                             _csv_ret1m2 if _csv_ret1m2 is not None else 0.0,
-                            _csv_vol2 if _csv_vol2 is not None else 30.0)
+                            _csv_vol2 if _csv_vol2 is not None else 30.0, **_skor_grubu(_sr))
                         _fund_skor = _temel_alt_skor(_csv_pb2, _csv_pe2, _csv_dy2)
                         # v2.0.7.107 (Bahri'nin talebi) - bkz. Ana Sayfa
                         # blogundaki ayni not: hacim/DD ayari artik Teknik
                         # Skor'a katlaniyor (fark = Master - Teknik - Temel).
                         _teknik_skor = _teknik_skor + (_combined - _teknik_skor - _fund_skor)
                     else:
-                        _teknik_skor = _teknik_alt_skor(_d["rsi"], _d["ret1m"], _d["vol"])
+                        _teknik_skor = _teknik_alt_skor(_d["rsi"], _d["ret1m"], _d["vol"], **_skor_grubu(_sr))
                         _fund_skor = _temel_alt_skor(_pb, _pe, _dy)
-                        _tech_with_fund = optima_score(_d["rsi"], _d["ret1m"], _d["vol"], True, _pb, _pe, _dy)
+                        _tech_with_fund = optima_score(_d["rsi"], _d["ret1m"], _d["vol"], True, _pb, _pe, _dy, **_skor_grubu(_sr))
                         _total_adj2 = _d.get("total_adj", _d.get("score_adj", 0))
                         _teknik_skor = _teknik_skor + _total_adj2
                         _combined = max(0, min(100, round(_tech_with_fund + _total_adj2, 1)))
@@ -8145,11 +8157,11 @@ elif page in CAT:
         if _eksik_c.any():
             df_cat.loc[_eksik_c, "Optima_Skor"] = df_cat.loc[_eksik_c].apply(
                 lambda r: optima_score(float(r.get("RSI",50)),float(r.get("Ret1M",0)),
-                                       vol=float(r.get("Vol",30) or 30)), axis=1)
+                                       vol=float(r.get("Vol",30) or 30), **_skor_grubu(r)), axis=1)
     else:
         df_cat["Optima_Skor"]=df_cat.apply(
             lambda r: optima_score(float(r.get("RSI",50)),float(r.get("Ret1M",0)),
-                                   vol=float(r.get("Vol",30) or 30)),axis=1)
+                                   vol=float(r.get("Vol",30) or 30), **_skor_grubu(r)),axis=1)
 
     # Fiyatlılar üste, fiyatsızlar alta — skor sıralı
     # v2.0.5.2: Islem gormeyen (fiyatsiz) varligin skoru HER kosulda 0 -
@@ -8443,15 +8455,15 @@ elif page in CAT:
                 teknik_skor = _teknik_alt_skor(
                     _csv_rsi3 if _csv_rsi3 is not None else 50.0,
                     _csv_ret1m3 if _csv_ret1m3 is not None else 0.0,
-                    _csv_vol3 if _csv_vol3 is not None else 30.0)
+                    _csv_vol3 if _csv_vol3 is not None else 30.0, **_skor_grubu(sel_row))
                 fund_skor = _temel_alt_skor(_csv_pb3, _csv_pe3, _csv_dy3)
                 # v2.0.7.107 (Bahri'nin talebi) - bkz. Ana Sayfa blogundaki
                 # ayni not: hacim/DD ayari artik Teknik Skor'a katlaniyor.
                 teknik_skor = teknik_skor + (combined - teknik_skor - fund_skor)
             else:
-                teknik_skor = _teknik_alt_skor(d["rsi"], d["ret1m"], d["vol"])
+                teknik_skor = _teknik_alt_skor(d["rsi"], d["ret1m"], d["vol"], **_skor_grubu(sel_row))
                 fund_skor = _temel_alt_skor(pb, pe, dy)
-                _tech_with_fund = optima_score(d["rsi"], d["ret1m"], d["vol"], True, pb, pe, dy)
+                _tech_with_fund = optima_score(d["rsi"], d["ret1m"], d["vol"], True, pb, pe, dy, **_skor_grubu(sel_row))
                 _total_adj3 = d.get("total_adj", d.get("score_adj", 0))
                 teknik_skor = teknik_skor + _total_adj3
                 combined = max(0, min(100, round(_tech_with_fund + _total_adj3, 1)))

@@ -144,13 +144,13 @@ def calc_rsi(s: pd.Series, p: int = 14) -> float:
 
 
 def _bist_optima_score(rsi, ret1m, vol=30.0, has_fundamental=False,
-                       pb=None, pe=None, dy=None):
+                       pb=None, pe=None, dy=None, kategori=None, tur=None):
     """v2.0.7.132 (Bahri'nin bulgusu, TUPRS celiskisi): bu artik ayri bir
     kopya DEGIL - scoring.py'deki TEK kaynagi cagirir (worker.py'de de
     ayni sekilde alias yapildi)."""
     from scoring import optima_score
     return optima_score(rsi, ret1m, vol=vol, has_fundamental=has_fundamental,
-                        pb=pb, pe=pe, dy=dy)
+                        pb=pb, pe=pe, dy=dy, kategori=kategori, tur=tur)   # v2.0.7.441
 
 
 # ─── BIST tam-evren taramasi ─────────────────────────────────
@@ -252,7 +252,7 @@ def tara_bist(tickers, fund_map, surecler=None):
                     elif max_dd < -50: dd_adj = -3
 
                 pb, pe, dy = fund_map.get(t, (None, None, None))
-                base = _bist_optima_score(rsi, ret1m, vol, True, pb, pe, dy)
+                base = _bist_optima_score(rsi, ret1m, vol, True, pb, pe, dy, kategori="BIST")
                 skor = max(0.0, min(100.0, round(base + score_adj + dd_adj, 1)))
                 out[t] = {"kategori": "BIST", "skor": skor, "fiyat": p,
                           "rsi": rsi, "ret1m": ret1m, "trend": _ma20_trendi(col)}
@@ -336,7 +336,7 @@ def tara_fx_maden_kripto(df_uni):
         ret1m = round((close.iloc[-1] / close.iloc[-22] - 1) * 100, 2) if len(close) >= 22 else 0.0
         rets  = close.pct_change().dropna()
         vol   = round(float(rets.std() * (252 ** 0.5) * 100), 1) if len(rets) > 10 else 30.0
-        skor  = _bist_optima_score(rsi, ret1m, vol)  # has_fundamental=False
+        skor  = _bist_optima_score(rsi, ret1m, vol, kategori=kategori)  # has_fundamental=False
         out[t] = {"kategori": kategori, "skor": skor, "fiyat": p,
                   "rsi": rsi, "ret1m": ret1m, "trend": _ma20_trendi(close)}
 
@@ -707,7 +707,7 @@ def degerlendir_tefas(df_uni, simdi):
             except Exception:
                 skor = float("nan")
             if skor != skor:  # NaN -> ayni formulle hesapla
-                skor = float(_bist_optima_score(rsi, ret1m, vol))
+                skor = float(_bist_optima_score(rsi, ret1m, vol, kategori="TEFAS", tur=r.get("Tur")))
             out[str(r["Ticker"])] = {
                 "kategori": "TEFAS", "skor": round(skor, 1), "fiyat": fiyat,
                 "rsi": rsi, "ret1m": ret1m}
