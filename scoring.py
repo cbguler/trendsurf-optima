@@ -251,12 +251,17 @@ def _temel_alt_skor_ayristirilmis(pb=None, pe=None, dy=None):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# v2.0.7.440 (Bahri'nin karari, 30 Kasim 2026): DUSUS TRENDI KURALI
-# "Uzun vadeli 60 gunluk ortalamanin altindaysa ve 3 aylik getirisi negatifse, hacim de dusuyorsa optimizasyon
-# tablosuna alinmasin." Hacim verisi OLMAYAN varlikta (Doviz, Maden; para akisi eklenene kadar TEFAS) ilk iki
-# sart yeterlidir (Bahri, ayni gun). SMA60 veya Ret3M hesaplanamiyorsa (yetersiz gecmis) kural UYGULANMAZ -
-# bilinmeyen veri ile varlik elenmez. Gostergeler worker (gece) ve tefas_client (TEFAS) tarafindan
-# optimized_universe.csv'ye yazilir; filtre portfoy_optimizasyon.optimize_portfolio'dadir (uygulama + e-posta ortak).
+# v2.0.7.440 (Bahri'nin kararlari, 30 Kasim 2026): DUSUS TRENDI KURALI (GORELI)
+# Ilk talep: "60 gunluk ortalamanin altindaysa, 3 aylik getirisi negatifse ve hacim de dusuyorsa optimizasyon
+# tablosuna alinmasin." Gercek veride (30.11.2026) iki sorun goruldu ve Bahri kurali degistirdi:
+#  1) Fon krizi sonrasi piyasa geneli dustu (BIST 100 3A -%22,6; yatirim fonlarinin %48'i, emeklilik fonlarinin
+#     %63'u iki sarti birden sagliyordu) -> mutlak "3A negatif" yerine GORELI: 3 aylik getiri, varligin KENDI
+#     GRUBUNUN ortanca 3 aylik getirisinden kotu (grup: BIST/Kripto/Doviz/Maden = kategori; TEFAS = fon turu).
+#  2) Sert dusen hisselerde tepki yukselisiyle hacim arttigi icin hacim sarti onlari koruyordu -> hacim sarti
+#     KALDIRILDI. Hacim_Dusuyor gostergesi yine hesaplanip CSV'ye yazilir (ileride skor icin), kuralda kullanilmaz.
+# SMA60, Ret3M veya grup ortancasi bilinmiyorsa kural UYGULANMAZ (bilinmeyen veri ile varlik elenmez).
+# Gostergeler worker (gece) ve tefas_client (TEFAS) tarafindan optimized_universe.csv'ye yazilir; filtre
+# portfoy_optimizasyon.optimize_portfolio'dadir (uygulama + e-posta ortak).
 TREND_SMA_GUN = 60          # islem gunu (bar)
 TREND_RET3M_GUN = 90        # takvim gunu (tefas_client'in Ret3M tanimiyla ayni)
 TREND_RET3M_TOLERANS = 5    # seri tam 90 gun geriye uzanmiyorsa en fazla bu kadar kisa pencere kabul edilir
@@ -371,12 +376,12 @@ def _sayi_veya_none(x):
     return None if f != f else f
 
 
-def dusus_trendinde_mi(sma60_alti, ret3m, hacim_dusuyor) -> bool:
-    """Bahri'nin kurali: fiyat 60 gunluk ortalamanin altinda VE 3 aylik getiri negatif VE hacim dusuyor.
-    Hacim bilinmiyorsa (None) ilk iki sart yeterli. SMA60/Ret3M bilinmiyorsa False (kural uygulanmaz)."""
+def dusus_trendinde_mi(sma60_alti, ret3m, grup_ortanca_ret3m) -> bool:
+    """Bahri'nin kurali (goreli): son fiyat 60 gunluk ortalamanin altinda VE 3 aylik getiri, varligin kendi
+    grubunun ortanca 3 aylik getirisinden KOTU (kucuk). Uc degerden biri bilinmiyorsa False (kural uygulanmaz)."""
     alti = _bool_veya_none(sma60_alti)
     r3 = _sayi_veya_none(ret3m)
-    hd = _bool_veya_none(hacim_dusuyor)
-    if alti is not True or r3 is None or r3 >= 0:
+    ort = _sayi_veya_none(grup_ortanca_ret3m)
+    if alti is not True or r3 is None or ort is None:
         return False
-    return hd is not False
+    return r3 < ort

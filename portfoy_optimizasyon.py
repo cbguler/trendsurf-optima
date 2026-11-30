@@ -72,6 +72,47 @@ def _skor_hesapla(row) -> float:
 MAKS_GETIRI_YASI_GUN = 10
 
 
+TREND_GRUP_MIN = 5   # v2.0.7.440: ortanca icin en az bu kadar Ret3M'i bilinen uye; azsa ust gruba (kategori) dusulur
+
+
+def _trend_grubu(kategori, tur) -> tuple:
+    """Goreli dusus trendi kurali icin karsilastirma grubu: TEFAS'ta fon turu (Tur), digerlerinde kategori."""
+    kat = str(kategori or "")
+    if kat == "TEFAS":
+        t = "" if tur is None or (isinstance(tur, float) and tur != tur) else str(tur).strip()
+        return (kat, t)
+    return (kat, "")
+
+
+def trend_grup_ortancalari(df_uni: pd.DataFrame) -> dict:
+    """{(kategori, tur): ortanca Ret3M} - Ret3M'i bilinen ve fiyati olan TUM evren uzerinden (yalniz havuzdan
+    degil). Uye sayisi TREND_GRUP_MIN'den az olan alt grup kaydedilmez; boylece kategori ortancasina dusulur."""
+    if df_uni is None or df_uni.empty or "Ret3M" not in df_uni.columns:
+        return {}
+    d = df_uni[["Kategori"]].copy()
+    d["_r3"] = pd.to_numeric(df_uni["Ret3M"], errors="coerce")
+    if "Son_Fiyat" in df_uni.columns:
+        d = d[pd.to_numeric(df_uni["Son_Fiyat"], errors="coerce").fillna(0) > 0]
+    d = d.dropna(subset=["_r3"])
+    tur = df_uni.loc[d.index, "Tur"] if "Tur" in df_uni.columns else pd.Series(None, index=d.index)
+    d["_g"] = [_trend_grubu(k, t) for k, t in zip(d["Kategori"], tur)]
+    ort = {}
+    for kat, grp in d.groupby("Kategori"):
+        if len(grp) >= TREND_GRUP_MIN:
+            ort[(str(kat), "")] = float(grp["_r3"].median())
+    for g, grp in d.groupby("_g"):
+        if g[1] and len(grp) >= TREND_GRUP_MIN:
+            ort[g] = float(grp["_r3"].median())
+    return ort
+
+
+def _trend_ortancasi(ortancalar: dict, kategori, tur):
+    g = _trend_grubu(kategori, tur)
+    if g in ortancalar:
+        return ortancalar[g]
+    return ortancalar.get((g[0], ""))
+
+
 def _tefas_tazelik_suz(df_c: pd.DataFrame):
     """TEFAS fonlarinin getiri/RSI'si (Getiri_Tarihi kolonu) son 10 gun icinde GERCEK
     fiyatlardan hesaplanmamissa o fon onerilmez. Kolon hic yoksa dogrulanamaz ->
@@ -153,6 +194,7 @@ def optimize_portfolio(df_uni: pd.DataFrame, budget: float, risk_weights: dict,
     if df_uni is None or df_uni.empty:
         return sonuc
 
+    _trend_ort = trend_grup_ortancalari(df_uni)   # v2.0.7.440
     cat_pools = {}
     for cat, weight in risk_weights.items():
         if weight <= 0:
@@ -176,22 +218,23 @@ def optimize_portfolio(df_uni: pd.DataFrame, budget: float, risk_weights: dict,
         # AL gibi onerilmez (TUM kategoriler); izleme listesi modunda kullanicinin secimi etiketiyle gosterilir.
         if not watchlist_mode and "Piyasa_Tedbiri" in df_c.columns:
             df_c = df_c[df_c["Piyasa_Tedbiri"].fillna("").astype(str) == ""]
-        # v2.0.7.440 (Bahri, 30 Kasim 2026): dusus trendindeki varlik (fiyat 60 gunluk ortalamanin altinda + 3 aylik
-        # getiri negatif + hacim/para akisi dusuyor; hacim verisi yoksa ilk iki sart) optimizasyon tablosuna ALINMAZ.
+        # v2.0.7.440 (Bahri, 30 Kasim 2026): dusus trendindeki varlik optimizasyon tablosuna ALINMAZ. Goreli kural:
+        # fiyat 60 gunluk ortalamanin altinda VE 3 aylik getiri kendi grubunun ortancasindan kotu (scoring.py notu).
         # Izleme listesi modunda kullanicinin secimi korunur. Gosterge kolonlari yoksa (eski CSV) kural uygulanmaz.
-        if not watchlist_mode and not df_c.empty and {"SMA60_Alti", "Ret3M"} <= set(df_c.columns):
-            _hd = df_c["Hacim_Dusuyor"] if "Hacim_Dusuyor" in df_c.columns else pd.Series(None, index=df_c.index)
-            _dt = pd.Series([_dusus_trendinde_mi(a, r, h) for a, r, h in
-                             zip(df_c["SMA60_Alti"], df_c["Ret3M"], _hd)], index=df_c.index)
-            if _dt.any():
-                sonuc["trend_elenen"][cat] = int(_dt.sum())
-                df_c = df_c[~_dt]
+        # (Filtre skor/1A suzmesinden SONRA uygulanir: not, yalniz tabloya girebilecekken cikarilanlari sayar.)
         if df_c.empty:
             sonuc["havuz_sayilari"][cat] = 0
             continue
         df_c["_skor"] = df_c.apply(_skor_hesapla, axis=1)
         df_c = (df_c[(df_c["Ret1M"] > 0) & (df_c["_skor"] >= MIN_SKOR)]
                 .sort_values(["_skor", "Ticker"], ascending=[False, True], kind="mergesort"))
+        if not watchlist_mode and not df_c.empty and {"SMA60_Alti", "Ret3M"} <= set(df_c.columns):
+            _tur = df_c["Tur"] if "Tur" in df_c.columns else pd.Series(None, index=df_c.index)
+            _dt = pd.Series([_dusus_trendinde_mi(a, r, _trend_ortancasi(_trend_ort, k, t)) for a, r, k, t in
+                             zip(df_c["SMA60_Alti"], df_c["Ret3M"], df_c["Kategori"], _tur)], index=df_c.index)
+            if _dt.any():
+                sonuc["trend_elenen"][cat] = int(_dt.sum())
+                df_c = df_c[~_dt]
         sonuc["havuz_sayilari"][cat] = int(len(df_c))
         if not df_c.empty:
             cat_pools[cat] = df_c
@@ -304,7 +347,7 @@ def elenen_notu(sonuc: dict) -> str:
     yarisi_kaybeden = [c for c in elenen if havuz.get(c, 0) > 0]
     parcalar = []
     if adaysiz:
-        parcalar.append("uygun aday bulunamadı (skor ≥ 60 ve pozitif 1 aylık getiri şartını "
+        parcalar.append("uygun aday bulunamadı (skor ≥ 60, pozitif 1 aylık getiri ve düşüş trendinde olmama şartını "
                         f"sağlayan varlık yok): {', '.join(adaysiz)}")
     if yarisi_kaybeden:
         parcalar.append("adayları var ancak şu an diğer kategorilerin adaylarından daha düşük "
@@ -318,8 +361,8 @@ def trend_notu(sonuc: dict) -> str:
     if not te:
         return ""
     sayilar = ", ".join(f"{c} {n}" for c, n in sorted(te.items(), key=lambda x: (-x[1], x[0])))
-    return ("Düşüş trendi kuralı (fiyat 60 günlük ortalamanın altında, 3 aylık getiri negatif, hacim düşüyor; "
-            f"hacim verisi olmayan varlıkta ilk iki şart) nedeniyle tabloya alınmayan: {sayilar}.")
+    return ("Düşüş trendi kuralı (fiyat 60 günlük ortalamanın altında ve 3 aylık getiri kendi grubunun "
+            f"ortanca getirisinden kötü) nedeniyle tabloya alınmayan: {sayilar}.")
 
 
 def havuz_ozeti(sonuc: dict) -> str:
