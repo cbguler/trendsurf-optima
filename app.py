@@ -1424,7 +1424,9 @@ def _skor_grubu(row) -> dict:
         if row is None:
             return {}
         _g = row.get if hasattr(row, "get") else (lambda k, d=None: d)
-        return {"kategori": _g("Kategori"), "tur": _g("Tur")}
+        _k = _g("Kategori")
+        _a = _g("Fon_Akis") if str(_k) == "TEFAS" else None     # v2.0.7.442: fon para akisi (+5/-5/0)
+        return {"kategori": _k, "tur": _g("Tur"), "akis": (None if _a is None or _a != _a else _a)}
     except Exception:
         return {}
 
@@ -2698,6 +2700,61 @@ def _plotly_js_govde_yukle():
 # tipi acikca belirleniyor ve her ogeye SABIT piksel genisligi veriliyor
 # (olcumden bagimsiz, ust uste binme/kirpilma olamaz). Onizleme plotly+kaleido
 # ile cizilip dogrulandi.
+@st.cache_data(ttl=3600, show_spinner=False)
+def _tefas_akis_cached(ticker: str, kind: str, _surum: int = 1) -> pd.DataFrame:
+    """v2.0.7.442: fonun son ~3 ayinin gunluk pay sayisi, yatirimci sayisi ve fiyati (pytefas, 1 saat onbellek).
+    Net_Akis = gunluk pay farki x o gunun fiyati (TL, net para giris/cikisi). Hata/bos -> bos DataFrame."""
+    try:
+        from pytefas import Crawler
+        from datetime import datetime, timedelta
+        start = (datetime.now() - timedelta(days=95)).strftime("%Y-%m-%d")
+        end = datetime.now().strftime("%Y-%m-%d")
+        c = Crawler(timeout=15, max_retry=2)
+        for try_kind in [kind] + [k for k in ["YAT", "EMK", "BYF"] if k != kind]:
+            try:
+                df = c.fetch(start=start, end=end, kind=try_kind, fund_code=ticker)
+            except Exception as _e:
+                print(f"[tefas-akis] {ticker}/{try_kind}: {type(_e).__name__}: {_e}", flush=True)
+                continue
+            if df is None or df.empty or "shares_outstanding" not in df.columns:
+                continue
+            d = pd.DataFrame({"date": pd.to_datetime(df["date"], errors="coerce"),
+                              "pay": pd.to_numeric(df["shares_outstanding"], errors="coerce"),
+                              "fiyat": pd.to_numeric(df["price"], errors="coerce"),
+                              "yat": pd.to_numeric(df.get("investor_count"), errors="coerce")
+                              if "investor_count" in df.columns else None})
+            d = d.dropna(subset=["date", "pay"]).sort_values("date")
+            d = d[d["pay"] > 0]
+            if len(d) < 2:
+                continue
+            d["Net_Akis"] = d["pay"].diff() * d["fiyat"]
+            d = d.set_index(d["date"].dt.normalize())
+            return d[["Net_Akis", "yat"]].rename(columns={"yat": "Yatirimci"})
+    except Exception as _e_dis:
+        print(f"[tefas-akis] {ticker}: {type(_e_dis).__name__}: {_e_dis}", flush=True)
+    return pd.DataFrame()
+
+
+def _fon_akisi_ekle(hist, row):
+    """v2.0.7.442: TEFAS fon grafigine gunluk net para akisi (ve yatirimci sayisi) ekler; diger varliklarda hist aynen.
+    Akis verisi alinamazsa grafik eskisi gibi tek panel cizilir."""
+    try:
+        if hist is None or hist.empty or row is None or str(row.get("Kategori", "")) != "TEFAS":
+            return hist
+        _ak = _tefas_akis_cached(str(row.get("Ticker", "")), str(row.get("TEFAS_Kind") or "YAT"), _surum=1)
+        if _ak is None or _ak.empty:
+            return hist
+        h = hist.copy()
+        _gun = pd.to_datetime(h.index).normalize()
+        h["Net_Akis"] = _gun.map(_ak["Net_Akis"]).astype(float)
+        if "Yatirimci" in _ak.columns:
+            h["Yatirimci"] = _gun.map(_ak["Yatirimci"]).astype(float)
+        return h
+    except Exception as _e:
+        print(f"[tefas-akis] grafik eklenemedi: {type(_e).__name__}: {_e}", flush=True)
+        return hist
+
+
 _CANDLE_LEGEND = dict(
     orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0,
     bgcolor="rgba(0,0,0,0)",
@@ -2730,8 +2787,12 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
     # v2.0.3: Hacim var mi? (sadece anlamliysa subplot olusturalim)
     has_volume = (use_candle and "Volume" in hist.columns
                   and hist["Volume"].fillna(0).sum() > 0)
+    # v2.0.7.442: fonlarda hacim yerine gunluk NET PARA AKISI (pay farki x fiyat, TL; artı/eksi) alt panelde
+    has_akis = (use_candle and not has_volume and "Net_Akis" in hist.columns
+                and hist["Net_Akis"].fillna(0).abs().sum() > 0)
+    iki_panel = has_volume or has_akis
 
-    if has_volume:
+    if iki_panel:
         from plotly.subplots import make_subplots
         fig = make_subplots(rows=2, cols=1, shared_xaxes=True,
                             row_heights=[0.75, 0.25], vertical_spacing=0.03)
@@ -2744,7 +2805,7 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
             low=hist.Low, close=hist.Close, name=ticker,
             increasing_line_color="#00732f", decreasing_line_color="#b71c1c",
             increasing_fillcolor="#e8f9ee", decreasing_fillcolor="#fde8e8")
-        if has_volume:
+        if iki_panel:
             fig.add_trace(candle_trace, row=1, col=1)
         else:
             fig.add_trace(candle_trace)
@@ -2752,14 +2813,14 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
         if len(hist) >= 20:
             ma20_trace = go.Scatter(x=hist.index, y=hist.Close.rolling(20).mean(),
                 name="MA20", line=dict(color="#1b2a4a", width=1.5, dash="dot"))
-            if has_volume:
+            if iki_panel:
                 fig.add_trace(ma20_trace, row=1, col=1)
             else:
                 fig.add_trace(ma20_trace)
         if len(hist) >= 50:
             ma50_trace = go.Scatter(x=hist.index, y=hist.Close.rolling(50).mean(),
                 name="MA50", line=dict(color="#f4a300", width=1.5, dash="dash"))
-            if has_volume:
+            if iki_panel:
                 fig.add_trace(ma50_trace, row=1, col=1)
             else:
                 fig.add_trace(ma50_trace)
@@ -2779,6 +2840,16 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
                 marker=dict(color=_bar_colors),
                 opacity=0.75,
                 showlegend=False
+            ), row=2, col=1)
+        if has_akis:
+            _ak = hist["Net_Akis"]
+            _yat = hist["Yatirimci"] if "Yatirimci" in hist.columns else pd.Series(float("nan"), index=hist.index)
+            fig.add_trace(go.Bar(
+                x=hist.index, y=_ak, name="Net para akışı",
+                marker=dict(color=["#00732f" if (v == v and v >= 0) else "#b71c1c" for v in _ak]),
+                opacity=0.8, showlegend=False,
+                customdata=[("" if y != y else f"{int(y):,}".replace(",", ".")) for y in _yat],
+                hovertemplate="%{x|%d.%m.%Y}<br>Net akış: %{y:,.0f} TL<br>Yatırımcı: %{customdata}<extra></extra>",
             ), row=2, col=1)
     else:
         col = "Close" if "Close" in hist.columns else hist.columns[0]
@@ -2820,9 +2891,17 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
                         showticklabels=True,
                         tickfont=dict(size=11, color="#3d4a63"))
 
-    if has_volume:
-        _gorunen_hacim = _gorunen["Volume"] if "Volume" in _gorunen.columns else None
-        _hacim_max = float(_gorunen_hacim.max()) * 1.05 if _gorunen_hacim is not None and len(_gorunen_hacim) else None
+    if iki_panel:
+        _hacim_min = 0.0
+        if has_volume:
+            _gorunen_hacim = _gorunen["Volume"] if "Volume" in _gorunen.columns else None
+            _hacim_max = float(_gorunen_hacim.max()) * 1.05 if _gorunen_hacim is not None and len(_gorunen_hacim) else None
+        else:   # v2.0.7.442: net akis artı/eksi - aralik sifiri da kapsar
+            _ga = _gorunen["Net_Akis"].dropna() if "Net_Akis" in _gorunen.columns else pd.Series(dtype=float)
+            _hacim_max = max(float(_ga.max()), 0.0) * 1.05 if len(_ga) else None
+            _hacim_min = min(float(_ga.min()), 0.0) * 1.05 if len(_ga) else 0.0
+            if _hacim_max is not None and _hacim_max == _hacim_min:
+                _hacim_max = None
         # 2 satirli subplot duzeni
         fig.update_layout(
             height=490, paper_bgcolor="#fff", plot_bgcolor="#fafbff",
@@ -2841,9 +2920,10 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
         fig.update_xaxes(**_eksen_ortak, row=2, col=1)
         fig.update_yaxes(**_eksen_ortak, range=[_y_min, _y_max], autorange=False, row=1, col=1)
         fig.update_yaxes(**_eksen_ortak,
-                         range=([0, _hacim_max] if _hacim_max else None),
+                         range=([_hacim_min, _hacim_max] if _hacim_max is not None else None),
                          autorange=(_hacim_max is None),
-                         title_text="Hacim", title_font=dict(size=10, color="#6c7a9c"),
+                         title_text=("Hacim" if has_volume else "Net akış (TL)"),
+                         title_font=dict(size=10, color="#6c7a9c"),
                          row=2, col=1)
     else:
         # Tek panel duzeni (DOVIZ/MADEN/TEFAS)
@@ -3133,14 +3213,21 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90):
                 if (yMin !== null) sonuc.yaxis = [yMin * 0.99, yMax * 1.01];
             }}
             if (hacimTrace) {{
-                var hMax = null;
+                var hMax = null, hMin = null;
                 for (var j = 0; j < hacimTrace.x.length; j++) {{
                     var t2 = new Date(hacimTrace.x[j]).getTime();
                     if (t2 < baslangicMs || t2 > bitisMs) continue;
                     var v = hacimTrace.y[j];
+                    if (v === null || v !== v) continue;
                     if (hMax === null || v > hMax) hMax = v;
+                    if (hMin === null || v < hMin) hMin = v;
                 }}
-                if (hMax !== null) sonuc.yaxis2 = [0, hMax * 1.05];
+                // v2.0.7.442: fon net para akisi eksi olabilir - aralik sifiri kapsar (hacimde hMin>=0 -> eskisi gibi)
+                if (hMax !== null) {{
+                    var alt = (hMin !== null && hMin < 0) ? hMin * 1.05 : 0;
+                    var ust = Math.max(hMax, 0) * 1.05;
+                    if (ust > alt) sonuc.yaxis2 = [alt, ust];
+                }}
             }}
             return sonuc;
         }}
@@ -6969,6 +7056,7 @@ if page=="Ana Sayfa":
                     # v2.0.7.289: grafik, "Son_Fiyat" (zaten canli
                     # tutulan) ile tamamlanip en guncel gunu/ani yansitir.
                     _hist_sel_ana = _hist_canli_ile_tamamla(_hist_sel_ana, sel_row_ana.get("Son_Fiyat"), cat_ana)
+                    _hist_sel_ana = _fon_akisi_ekle(_hist_sel_ana, sel_row_ana)   # v2.0.7.442
                     _fig_ana, _zoom_ana = render_candle_interactive(
                         _hist_sel_ana, sel_ana, key=f"ana_{sel_ana}",
                         varsayilan_gun=_PERIYOT_GUN_MAP.get(period_val, 90))
@@ -7977,6 +8065,7 @@ elif page=="Portföyüm":
                 if _hist_sel_pf is None or _hist_sel_pf.empty:
                     _hist_sel_pf = _d["hist"]
                 _hist_sel_pf = _hist_canli_ile_tamamla(_hist_sel_pf, _sr.get("Son_Fiyat"), str(_sr.get("Kategori","")))
+                _hist_sel_pf = _fon_akisi_ekle(_hist_sel_pf, _sr)   # v2.0.7.442
                 _fig_pf, _zoom_pf = render_candle_interactive(
                     _hist_sel_pf, _sel_tkr, key=f"pf_{_sel_tkr}",
                     varsayilan_gun=_PERIYOT_GUN_MAP.get(_pm2[_pl], 90))
@@ -8394,6 +8483,7 @@ elif page in CAT:
         if _hist_sel_cat is None or _hist_sel_cat.empty:
             _hist_sel_cat = d["hist"]
         _hist_sel_cat = _hist_canli_ile_tamamla(_hist_sel_cat, sel_row.get("Son_Fiyat"), str(sel_row.get("Kategori","")))
+        _hist_sel_cat = _fon_akisi_ekle(_hist_sel_cat, sel_row)   # v2.0.7.442
         _fig_cat, _zoom_cat = render_candle_interactive(
             _hist_sel_cat, sel, key=f"cat_{sel}",
             varsayilan_gun=_PERIYOT_GUN_MAP.get(period_val, 90))

@@ -26,6 +26,7 @@ import pandas as pd
 
 from scoring import optima_score as _optima_score_fn
 from scoring import dusus_trendinde_mi as _dusus_trendinde_mi
+from scoring import akis_degeri as _akis_degeri
 
 STRATEJILER = ("kuresel", "kategori_guvenceli")
 
@@ -67,7 +68,8 @@ def _skor_hesapla(row) -> float:
     ret1m = float(row.get("Ret1M", 0) or 0)
     vol = float(row.get("Vol", 30) or 30)
     return _optima_score_fn(rsi, ret1m, vol=vol, has_fundamental=False,
-                            kategori=row.get("Kategori"), tur=row.get("Tur"))   # v2.0.7.441
+                            kategori=row.get("Kategori"), tur=row.get("Tur"),
+                            akis=_akis_degeri(row))   # v2.0.7.441/442
 
 
 MAKS_GETIRI_YASI_GUN = 10

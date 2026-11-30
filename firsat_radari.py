@@ -144,13 +144,13 @@ def calc_rsi(s: pd.Series, p: int = 14) -> float:
 
 
 def _bist_optima_score(rsi, ret1m, vol=30.0, has_fundamental=False,
-                       pb=None, pe=None, dy=None, kategori=None, tur=None):
+                       pb=None, pe=None, dy=None, kategori=None, tur=None, akis=None):
     """v2.0.7.132 (Bahri'nin bulgusu, TUPRS celiskisi): bu artik ayri bir
     kopya DEGIL - scoring.py'deki TEK kaynagi cagirir (worker.py'de de
     ayni sekilde alias yapildi)."""
     from scoring import optima_score
     return optima_score(rsi, ret1m, vol=vol, has_fundamental=has_fundamental,
-                        pb=pb, pe=pe, dy=dy, kategori=kategori, tur=tur)   # v2.0.7.441
+                        pb=pb, pe=pe, dy=dy, kategori=kategori, tur=tur, akis=akis)   # v2.0.7.441/442
 
 
 # ─── BIST tam-evren taramasi ─────────────────────────────────
@@ -707,7 +707,8 @@ def degerlendir_tefas(df_uni, simdi):
             except Exception:
                 skor = float("nan")
             if skor != skor:  # NaN -> ayni formulle hesapla
-                skor = float(_bist_optima_score(rsi, ret1m, vol, kategori="TEFAS", tur=r.get("Tur")))
+                skor = float(_bist_optima_score(rsi, ret1m, vol, kategori="TEFAS", tur=r.get("Tur"),
+                                                akis=r.get("Fon_Akis")))   # v2.0.7.442
             out[str(r["Ticker"])] = {
                 "kategori": "TEFAS", "skor": round(skor, 1), "fiyat": fiyat,
                 "rsi": rsi, "ret1m": ret1m}

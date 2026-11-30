@@ -140,7 +140,79 @@ def _vol_puani(vol, kategori=None, tur=None):
     return 0
 
 
-def _teknik_alt_skor(rsi, ret1m, vol=30.0, kategori=None, tur=None):
+# ─────────────────────────────────────────────────────────────────────────────
+# v2.0.7.442 (Bahri'nin kararlari, 30 Kasim 2026): FON PARA AKISI
+# TEFAS her fon icin gunluk pay sayisi (tedavuldeki pay) yayinlar; pay sayisindaki degisim gercek net para giris/
+# cikisidir (fiyat degisiminden bagimsiz). Son 20 islem gununde pay sayisi %2'den fazla arttiysa GIRIS (+5 puan),
+# %2'den fazla azaldiysa CIKIS (-5 puan), arasi NOTR (0). Fiyat trendinden bagimsizdir (Bahri: "basit").
+# Puan, normalize edilmis Optima skoruna EKLENIR (0-100 sinirli); volatilite/teknik bilesenlerini degistirmez.
+FON_AKIS_GUN = 20
+FON_AKIS_BANT_YUZDE = 2.0
+FON_AKIS_PUAN = 5.0
+FON_AKIS_GIRIS, FON_AKIS_CIKIS, FON_AKIS_NOTR = "GIRIS", "CIKIS", "NOTR"
+
+
+def fon_akis_durumu(pay_degisim_yuzde):
+    """20 gunluk pay sayisi degisimi (%) -> GIRIS / CIKIS / NOTR; bilinmiyorsa None."""
+    v = _sayi_veya_none(pay_degisim_yuzde)
+    if v is None:
+        return None
+    if v > FON_AKIS_BANT_YUZDE:
+        return FON_AKIS_GIRIS
+    if v < -FON_AKIS_BANT_YUZDE:
+        return FON_AKIS_CIKIS
+    return FON_AKIS_NOTR
+
+
+def fon_akis_puani(akis) -> float:
+    k = str(akis).strip().upper() if akis is not None and akis == akis else ""
+    if k == FON_AKIS_GIRIS:
+        return FON_AKIS_PUAN
+    if k == FON_AKIS_CIKIS:
+        return -FON_AKIS_PUAN
+    return 0.0
+
+
+def akis_degeri(row):
+    """Satirin fon akis durumu (yalniz TEFAS satirlarinda; digerlerinde None)."""
+    try:
+        if str(row.get("Kategori", "")) != "TEFAS":
+            return None
+        v = row.get("Fon_Akis")
+        return None if v is None or v != v else v
+    except Exception:
+        return None
+
+
+def fon_akis_ozeti(tarih, pay, fiyat, yatirimci=None, gun=FON_AKIS_GUN) -> dict:
+    """Bir fonun gunluk serilerinden son `gun` islem gunu akis ozeti. Seriler ayni sirada (tarih artan) olmalidir.
+    Doner: {Pay_Degisim_20G (%), Net_Akis_20G (TL: gunluk pay farki x o gunun fiyati toplami),
+            Yatirimci_Degisim_20G, Fon_Akis}; yetersiz veri -> bos sozluk."""
+    import pandas as _pd
+    try:
+        d = _pd.DataFrame({"t": _pd.to_datetime(_pd.Series(list(tarih)), errors="coerce"),
+                           "pay": _pd.to_numeric(_pd.Series(list(pay)), errors="coerce"),
+                           "fiyat": _pd.to_numeric(_pd.Series(list(fiyat)), errors="coerce")})
+        if yatirimci is not None:
+            d["yat"] = _pd.to_numeric(_pd.Series(list(yatirimci)), errors="coerce")
+        d = d.dropna(subset=["t", "pay"]).sort_values("t")
+        d = d[d["pay"] > 0]
+    except Exception:
+        return {}
+    if len(d) < gun + 1:
+        return {}
+    son, once = float(d["pay"].iloc[-1]), float(d["pay"].iloc[-(gun + 1)])
+    if once <= 0:
+        return {}
+    pay_deg = round((son / once - 1) * 100, 2)
+    akis = float((d["pay"].diff() * d["fiyat"]).tail(gun).sum())
+    sonuc = {"Pay_Degisim_20G": pay_deg, "Net_Akis_20G": round(akis, 0), "Fon_Akis": fon_akis_durumu(pay_deg)}
+    if "yat" in d.columns and d["yat"].notna().iloc[-1] and d["yat"].notna().iloc[-(gun + 1)]:
+        sonuc["Yatirimci_Degisim_20G"] = int(d["yat"].iloc[-1] - d["yat"].iloc[-(gun + 1)])
+    return sonuc
+
+
+def _teknik_alt_skor(rsi, ret1m, vol=30.0, kategori=None, tur=None, akis=None):
     """RSI Zonu (0-25) + Momentum (0-35) + Volatilite (0-15) = maks 75.
     v2.0.7.79'da optima_score()'dan ayrildi (Bahri'nin talebi, YAYLA
     ornegi) - "Skor Bilesimi" paneli artik BUNU dogrudan cagirir, boylece
@@ -184,7 +256,8 @@ def _temel_alt_skor(pb=None, pe=None, dy=None):
     return min(25, fund_s)   # maks 25
 
 
-def optima_score(rsi, ret1m, vol=30.0, has_fundamental=False, pb=None, pe=None, dy=None, kategori=None, tur=None):
+def optima_score(rsi, ret1m, vol=30.0, has_fundamental=False, pb=None, pe=None, dy=None, kategori=None, tur=None,
+                 akis=None):
     """
     Optima Skoru (0-100): teknik + temel faktörler.
     Ağırlıklar: RSI Zonu 25%, Momentum 35%, Volatilite 15% (teknik toplam
@@ -197,11 +270,19 @@ def optima_score(rsi, ret1m, vol=30.0, has_fundamental=False, pb=None, pe=None, 
 
     if has_fundamental:
         temel = _temel_alt_skor(pb, pe, dy)      # 0-25
-        return min(100, round(teknik + temel, 1))
+        return _akis_ekle(min(100, round(teknik + temel, 1)), akis)
 
     # Temel analiz verisi YOKSA: 75 üzerinden hesaplanan skoru 100'e normalize et
     # Böylece TEFAS/Kripto/Döviz/Maden varlıkları BIST ile adil karşılaştırılır
-    return min(100, round(teknik * (100.0 / 75.0), 1))
+    return _akis_ekle(min(100, round(teknik * (100.0 / 75.0), 1)), akis)
+
+
+def _akis_ekle(skor, akis):
+    """v2.0.7.442: fon para akisi puani (+5/-5/0) normalize skora eklenir, 0-100 sinirli. akis yoksa skor aynen."""
+    p = fon_akis_puani(akis)
+    if not p:
+        return skor
+    return max(0.0, min(100.0, round(float(skor) + p, 1)))
 
 
 def get_signal(score, rsi, trend):
@@ -288,7 +369,7 @@ def sinyal_sinirla(lbl, cls, sinirli):
 
 
 def optima_score_breakdown(rsi, ret1m, vol=30.0, has_fundamental=False,
-                            pb=None, pe=None, dy=None, kategori=None, tur=None):
+                            pb=None, pe=None, dy=None, kategori=None, tur=None, akis=None):
     """v2.0.7.144 (Bahri'nin talebi, 18 Ağustos 2026): "Optima Skor'u
     oluşturan unsurları pasta grafik olarak görebilmek istiyorum" -
     optima_score() ile TAMAMEN AYNI hesaplamayı yapar ama TEK bir sayı
@@ -325,7 +406,7 @@ def optima_score_breakdown(rsi, ret1m, vol=30.0, has_fundamental=False,
     }
 
 
-def _teknik_alt_skor_ayristirilmis(rsi, ret1m, vol=30.0, kategori=None, tur=None):
+def _teknik_alt_skor_ayristirilmis(rsi, ret1m, vol=30.0, kategori=None, tur=None, akis=None):
     """_teknik_alt_skor()'un AYNI eşik değerleriyle, ayrıştırılmış hali -
     optima_score_breakdown() için. _teknik_alt_skor()'un kendisi
     değiştirilmedi (dış davranış aynı kalsın diye)."""
@@ -499,3 +580,24 @@ def dusus_trendinde_mi(sma60_alti, ret3m, grup_ortanca_ret3m) -> bool:
     if alti is not True or r3 is None or ort is None:
         return False
     return r3 < ort
+
+
+def tefas_skorlari(df):
+    """v2.0.7.442: TEFAS satirlarinin Optima skoru (RSI + 1A getiri + fon turu ici volatilite + para akisi).
+    Fiyati olan TEFAS satirlari icin {index: skor} doner. Esikler cagiranin ayarladigi (vol_esiklerini_ayarla) ya da
+    CSV'deki esiklerdir. TEFAS skoru artik CSV'ye yazilir (onceden sayfa hesapliyordu); boylece liste, detay,
+    Ana Sayfa, e-posta ve Firsat Radari para akisi dahil ayni sayiyi gorur."""
+    import pandas as _pd
+    out = {}
+    if df is None or len(df) == 0 or "Kategori" not in df.columns:
+        return out
+    m = df["Kategori"].astype(str) == "TEFAS"
+    if "Son_Fiyat" in df.columns:
+        m &= _pd.to_numeric(df["Son_Fiyat"], errors="coerce").fillna(0) > 0
+    for i, r in df[m].iterrows():
+        def _f(k, v):
+            x = _sayi_veya_none(r.get(k))
+            return v if x is None else x
+        out[i] = optima_score(_f("RSI", 50.0), _f("Ret1M", 0.0), vol=_f("Vol", 30.0), has_fundamental=False,
+                              kategori="TEFAS", tur=r.get("Tur"), akis=r.get("Fon_Akis"))
+    return out

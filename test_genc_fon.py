@@ -16,6 +16,11 @@ def ok(kosul, mesaj):
 import tefas_client as tc
 import uyari_katmani as U
 
+# v2.0.7.441/442: bu test yas/KAP carpanini sinar; beklenen skorlar sabit volatilite bantlariyla hesaplandi.
+# Kategori ici esikler (repo CSV'sinden) sonucu degistirmesin diye bos esik sozlugu ayarlanir -> sabit bantlar.
+import scoring as _S_vol
+_S_vol.vol_esiklerini_ayarla({})
+
 
 def _db_bos():
     import db

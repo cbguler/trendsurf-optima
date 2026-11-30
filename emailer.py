@@ -28,6 +28,7 @@ def _tr_now():
 
 import pandas as pd
 from scoring import optima_score as _scoring_optima_score
+from scoring import akis_degeri as _akis_degeri
 
 CFG_FILE = "email_config.json"
 CSV_PATH = "optimized_universe.csv"
@@ -136,7 +137,8 @@ def _optima_score(row) -> float:
     ret1m = float(row.get("Ret1M",  0) or  0)
     vol   = float(row.get("Vol",   30) or 30)
     return _scoring_optima_score(rsi, ret1m, vol=vol, has_fundamental=False,
-                                 kategori=row.get("Kategori"), tur=row.get("Tur"))   # v2.0.7.441
+                                 kategori=row.get("Kategori"), tur=row.get("Tur"),
+                                 akis=_akis_degeri(row))   # v2.0.7.441/442
 
 
 def _sig_color(score: float) -> str:

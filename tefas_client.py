@@ -746,6 +746,9 @@ def fon_yas_kademesi(fiyat_simdi, eskiler, min_kapsam: float = GENC_FON_MIN_KAPS
     return out
 
 
+FON_AKIS_KOLONLARI = ("Pay_Degisim_20G", "Net_Akis_20G", "Yatirimci_Degisim_20G", "Fon_Akis")   # v2.0.7.442
+
+
 def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=print):
     """TEFAS satirlarinin Ret1M/Ret3M/RSI degerlerini GERCEK gunluk fiyatlardan
     yeniden hesaplar (pytefas toplu sorgu, fund_code VERILMEDEN), Ret6M/Ret1Y/Ret3Y/
@@ -773,6 +776,8 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
     df_t[YAS_KADEME_KOLONU] = None           # v2.0.7.415: arsiv yeterliyse asagida 0-3 olur, aksi halde BOS
     df_t[GENC_FON_KOLONU] = None             # v2.0.7.392: arsiv yeterliyse asagida True/False olur, aksi halde BOS (bilinmiyor)
     df_t["SMA60_Alti"] = None                # v2.0.7.440: dusus trendi kurali (60+ NAV gunu varsa True/False, aksi halde BOS)
+    for _ak in FON_AKIS_KOLONLARI:            # v2.0.7.442: fon para akisi (pay sayisi degisimi), her turda yeniden
+        df_t[_ak] = None
 
     parcalar, son_fiyat_tarihi = [], {}
     for kind in ["YAT", "EMK", "BYF"]:
@@ -791,6 +796,23 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
         except KeyError:
             log(f"[getiri] ({kind}) beklenen sutunlar yok: {df_bulk.columns.tolist()}")
             continue
+        # v2.0.7.442: pay sayisi + yatirimci sayisi -> son 20 islem gunu para akisi (sutunlar yoksa atlanir)
+        akis = {}
+        try:
+            _pk, _yk = kol.get("shares_outstanding"), kol.get("investor_count")
+            if _pk:
+                _da = df_bulk[[kol["fund_code"], kol["date"], kol["price"], _pk] + ([_yk] if _yk else [])].copy()
+                _da.columns = ["ticker", "tarih", "fiyat", "pay"] + (["yat"] if _yk else [])
+                _da["tarih"] = pd.to_datetime(_da["tarih"], errors="coerce")
+                from scoring import fon_akis_ozeti as _fao
+                for _tk, _g in _da.sort_values(["ticker", "tarih"]).groupby("ticker"):
+                    _oz = _fao(_g["tarih"], _g["pay"], _g["fiyat"], _g["yat"] if "yat" in _g.columns else None)
+                    if _oz:
+                        akis[_tk] = _oz
+            else:
+                log(f"[akis] ({kind}) pay sayisi sutunu yok - para akisi hesaplanmadi.")
+        except Exception as _ae:
+            log(f"[akis] ({kind}) para akisi hesaplanamadi: {type(_ae).__name__}: {str(_ae)[:120]}")
         d.columns = ["ticker", "tarih", "fiyat"]
         d["tarih"] = pd.to_datetime(d["tarih"], errors="coerce")
         d["fiyat"] = pd.to_numeric(d["fiyat"], errors="coerce")
@@ -824,6 +846,11 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
         df_t.loc[m, "RSI"] = tk.map(rsi).combine_first(df_t.loc[m, "RSI"])
         df_t.loc[m, GETIRI_TARIHI_KOLONU] = tk.map(tarih)
         df_t.loc[m, "SMA60_Alti"] = tk.map(sma)   # v2.0.7.440 (map: bilinmeyen fon NaN -> kural uygulanmaz)
+        for _ak in FON_AKIS_KOLONLARI:            # v2.0.7.442
+            df_t.loc[m, _ak] = tk.map(lambda x, _k=_ak: (akis.get(x) or {}).get(_k))
+        if akis:
+            _say = pd.Series([v.get("Fon_Akis") for v in akis.values()]).value_counts().to_dict()
+            log(f"[akis] {kind}: {len(akis)} fon icin 20 gunluk para akisi hesaplandi {_say}.")
         if "Vol" in df_t.columns:                 # v2.0.7.391: gercek volatilite (yoksa risk sinifi tahmini kalir)
             _vm = tk.map(volr)
             df_t.loc[m, "Vol"] = _vm.combine_first(pd.to_numeric(df_t.loc[m, "Vol"], errors="coerce"))

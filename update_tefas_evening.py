@@ -137,6 +137,24 @@ def main():
     yeni_tefas_sayisi = (df_yeni["Kategori"] == "TEFAS").sum()
     yeni_fiyatli = (df_t["Son_Fiyat"] > 0).sum()
 
+    # v2.0.7.442: TEFAS Optima skoru (para akisi dahil) CSV'ye yazilir; volatilite esikleri yazilacak verinin kendisinden
+    try:
+        from scoring import vol_esiklerini_hesapla, vol_esiklerini_ayarla, tefas_skorlari
+        vol_esiklerini_ayarla(vol_esiklerini_hesapla(df_yeni))
+        try:
+            if "Optima_Skor" not in df_yeni.columns:
+                df_yeni["Optima_Skor"] = pd.NA
+            _ts = tefas_skorlari(df_yeni)
+            _mt = df_yeni["Kategori"] == "TEFAS"
+            df_yeni.loc[_mt, "Optima_Skor"] = pd.NA      # fiyatsiz fonlarda bos (uygulama 0 gosterir)
+            for _i, _v in _ts.items():
+                df_yeni.at[_i, "Optima_Skor"] = _v
+            print(f"[tefas-aksam] {len(_ts)} fon icin Optima skoru (para akisi dahil) yazildi.")
+        finally:
+            vol_esiklerini_ayarla(None)
+    except Exception as _sk_err:
+        print(f"[tefas-aksam] TEFAS skoru yazilamadi (uygulama eski yolla hesaplar): {type(_sk_err).__name__}: {_sk_err}")
+
     df_yeni.to_csv(CSV_PATH, index=False)
 
     print(f"[tefas-aksam] TAMAM: {onceki_tefas_sayisi} -> {yeni_tefas_sayisi} TEFAS "

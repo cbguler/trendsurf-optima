@@ -353,7 +353,8 @@ def uyari_katmanini_uygula(df):
                                 from scoring import optima_score as _os_kap
                                 _sk[_eksik] = [
                                     _os_kap(float(r.get("RSI", 50) or 50), float(r.get("Ret1M", 0) or 0),
-                                            vol=float(r.get("Vol", 30) or 30))
+                                            vol=float(r.get("Vol", 30) or 30), kategori="TEFAS",
+                                            tur=r.get("Tur"), akis=r.get("Fon_Akis"))   # v2.0.7.441/442
                                     for r in df.loc[_m].loc[_eksik].to_dict("records")]
                             df.loc[_m, "Optima_Skor"] = (_sk * 0.5).round(1)
                 print(f"[kap-risk] {int(_kap_var.sum())} hisse KAP risk uyarisi kapsaminda "
@@ -390,7 +391,8 @@ def uyari_katmanini_uygula(df):
             _eksik = _kes & _sk.isna() & (df["Kategori"].astype(str) == "TEFAS")
             if _eksik.any():
                 _sk[_eksik] = [
-                    _os(float(r.get("RSI", 50) or 50), float(r.get("Ret1M", 0) or 0), vol=float(r.get("Vol", 30) or 30))
+                    _os(float(r.get("RSI", 50) or 50), float(r.get("Ret1M", 0) or 0), vol=float(r.get("Vol", 30) or 30),
+                        kategori="TEFAS", tur=r.get("Tur"), akis=r.get("Fon_Akis"))   # v2.0.7.441/442
                     for r in df.loc[_eksik].to_dict("records")]
             _carp = df["Yas_Kademe"].map(lambda k: _yc(k) if pd.notna(k) else 1.0).astype(float)
             _sk = (_sk * _carp.where(_kes, 1.0)).round(1)

@@ -2124,6 +2124,13 @@ def build():
             _r["Optima_Skor"] = max(0.0, min(100.0, round(_taban + _b["adj"], 1)))
             _yeniden += 1
         print(f"  [vol-esik] {len(_esikler)} grup icin kategori ici volatilite esigi; {_yeniden} skor yeniden hesaplandi.")
+        # v2.0.7.442: TEFAS skoru (fon turu ici volatilite + para akisi) da CSV'ye yazilir
+        from scoring import tefas_skorlari as _tefas_skorlari
+        _df_ts = pd.DataFrame(all_rows)
+        _ts = _tefas_skorlari(_df_ts)
+        for _i, _v in _ts.items():
+            all_rows[_i]["Optima_Skor"] = _v
+        print(f"  [tefas-skor] {len(_ts)} fon icin Optima skoru (para akisi dahil) yazildi.")
     except Exception as _ve:
         print(f"  [vol-esik] atlandi (skorlar sabit esiklerle kaldi): {type(_ve).__name__}: {_ve}")
 
