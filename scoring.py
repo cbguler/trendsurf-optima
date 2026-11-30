@@ -248,3 +248,140 @@ def _temel_alt_skor_ayristirilmis(pb=None, pe=None, dy=None):
     elif dy and float(dy) > 0.04: temettu_s = 3
 
     return fk_s, pdd_s, temettu_s
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# v2.0.7.440 (Bahri'nin kararlari, 30 Kasim 2026): DUSUS TRENDI KURALI (GORELI)
+# Ilk talep: "60 gunluk ortalamanin altindaysa, 3 aylik getirisi negatifse ve hacim de dusuyorsa optimizasyon
+# tablosuna alinmasin." Gercek veride (30.11.2026) iki sorun goruldu ve Bahri kurali degistirdi:
+#  1) Fon krizi sonrasi piyasa geneli dustu (BIST 100 3A -%22,6; yatirim fonlarinin %48'i, emeklilik fonlarinin
+#     %63'u iki sarti birden sagliyordu) -> mutlak "3A negatif" yerine GORELI: 3 aylik getiri, varligin KENDI
+#     GRUBUNUN ortanca 3 aylik getirisinden kotu (grup: BIST/Kripto/Doviz/Maden = kategori; TEFAS = fon turu).
+#  2) Sert dusen hisselerde tepki yukselisiyle hacim arttigi icin hacim sarti onlari koruyordu -> hacim sarti
+#     KALDIRILDI. Hacim_Dusuyor gostergesi yine hesaplanip CSV'ye yazilir (ileride skor icin), kuralda kullanilmaz.
+# SMA60, Ret3M veya grup ortancasi bilinmiyorsa kural UYGULANMAZ (bilinmeyen veri ile varlik elenmez).
+# Gostergeler worker (gece) ve tefas_client (TEFAS) tarafindan optimized_universe.csv'ye yazilir; filtre
+# portfoy_optimizasyon.optimize_portfolio'dadir (uygulama + e-posta ortak).
+TREND_SMA_GUN = 60          # islem gunu (bar)
+TREND_RET3M_GUN = 90        # takvim gunu (tefas_client'in Ret3M tanimiyla ayni)
+TREND_RET3M_TOLERANS = 5    # seri tam 90 gun geriye uzanmiyorsa en fazla bu kadar kisa pencere kabul edilir
+TREND_HACIM_ORAN_ESIK = 0.8  # son 5 gun / son 20 gun ortalama hacim <= 0.8 -> "hacim dusuyor" (worker ile ayni esik)
+
+
+def _trt_bugun():
+    import datetime as _dt
+    return _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=3))).date()
+
+
+def _seri_temizle(s):
+    import pandas as _pd
+    if s is None:
+        return None
+    try:
+        if hasattr(s, "squeeze") and not isinstance(s, _pd.Series):
+            s = s.squeeze()
+        s = _pd.to_numeric(_pd.Series(s), errors="coerce")
+    except Exception:
+        return None
+    return s
+
+
+def trend_gostergeleri(close, volume=None, bugun=None) -> dict:
+    """Kapanis (ve varsa hacim) serisinden dusus trendi kuralinin uc girdisini hesaplar.
+
+    Doner: {"SMA60_Alti": bool|None, "Ret3M": float|None, "Hacim_Dusuyor": bool|None}
+      SMA60_Alti    : son kapanis, son 60 kapanisin ortalamasinin altinda mi (60 bardan az veri -> None)
+      Ret3M         : 90 takvim gunu onceki (en yakin onceki) kapanisa gore % getiri; seri o kadar geriye
+                      uzanmiyorsa en fazla 5 gun kisa pencere kabul edilir, daha kisaysa None. Tarih indeksi
+                      olmayan seride None (bar sayisindan tarih uydurulmaz).
+      Hacim_Dusuyor : son 5 gunun ortalama hacmi son 20 gunun ortalamasinin %80'i veya altinda mi. Bugunun
+                      kismi hacim cubugu dislanir (worker ile ayni koruma). Hacim yok/hep 0/20 gunden az -> None.
+    """
+    import pandas as _pd
+    sonuc = {"SMA60_Alti": None, "Ret3M": None, "Hacim_Dusuyor": None}
+    s = _seri_temizle(close)
+    if s is None:
+        return sonuc
+    s = s.dropna()
+    s = s[s > 0]
+    if s.empty:
+        return sonuc
+    if isinstance(s.index, _pd.DatetimeIndex):
+        s = s[~s.index.isna()].sort_index()
+    if len(s) >= TREND_SMA_GUN:
+        sonuc["SMA60_Alti"] = bool(float(s.iloc[-1]) < float(s.tail(TREND_SMA_GUN).mean()))
+    if isinstance(s.index, _pd.DatetimeIndex) and len(s) >= 2:
+        son_t = s.index[-1]
+        hedef = son_t - _pd.Timedelta(days=TREND_RET3M_GUN)
+        once = s[s.index <= hedef]
+        if not once.empty:
+            baz = float(once.iloc[-1])
+        elif s.index[0] <= son_t - _pd.Timedelta(days=TREND_RET3M_GUN - TREND_RET3M_TOLERANS):
+            baz = float(s.iloc[0])
+        else:
+            baz = None
+        if baz and baz > 0:
+            sonuc["Ret3M"] = round((float(s.iloc[-1]) / baz - 1) * 100, 2)
+    v = _seri_temizle(volume)
+    if v is not None:
+        v = v.fillna(0)
+        try:
+            bugun = bugun or _trt_bugun()
+            if isinstance(v.index, _pd.DatetimeIndex) and len(v) and v.index[-1].date() >= bugun:
+                v = v.iloc[:-1]
+        except Exception:
+            pass
+        if len(v) >= 20 and float(v.tail(20).sum()) > 0:
+            son5, son20 = float(v.tail(5).mean()), float(v.tail(20).mean())
+            if son20 > 0:
+                sonuc["Hacim_Dusuyor"] = bool(son5 / son20 <= TREND_HACIM_ORAN_ESIK)
+    return sonuc
+
+
+def _bool_veya_none(x):
+    """CSV'den gelen True/False/'True'/NaN degerlerini bool ya da None'a cevirir."""
+    if x is None:
+        return None
+    if isinstance(x, bool):
+        return x
+    try:
+        import numpy as _np
+        if isinstance(x, _np.bool_):
+            return bool(x)
+    except Exception:
+        pass
+    if isinstance(x, str):
+        k = x.strip().lower()
+        if k in ("true", "1", "evet"):
+            return True
+        if k in ("false", "0", "hayir"):
+            return False
+        return None
+    try:
+        import math
+        if isinstance(x, float) and math.isnan(x):
+            return None
+    except Exception:
+        pass
+    if isinstance(x, (int, float)):
+        return bool(x)
+    return None
+
+
+def _sayi_veya_none(x):
+    try:
+        f = float(x)
+    except (TypeError, ValueError):
+        return None
+    return None if f != f else f
+
+
+def dusus_trendinde_mi(sma60_alti, ret3m, grup_ortanca_ret3m) -> bool:
+    """Bahri'nin kurali (goreli): son fiyat 60 gunluk ortalamanin altinda VE 3 aylik getiri, varligin kendi
+    grubunun ortanca 3 aylik getirisinden KOTU (kucuk). Uc degerden biri bilinmiyorsa False (kural uygulanmaz)."""
+    alti = _bool_veya_none(sma60_alti)
+    r3 = _sayi_veya_none(ret3m)
+    ort = _sayi_veya_none(grup_ortanca_ret3m)
+    if alti is not True or r3 is None or ort is None:
+        return False
+    return r3 < ort

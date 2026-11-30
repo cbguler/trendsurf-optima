@@ -785,6 +785,20 @@ def fetch_bist_names_fast(tickers: list) -> dict:
 # (_bist_optima_score) cagrilabilsin diye bir alias yapiliyor, asagidaki
 # hicbir cagri satirinin degismesine gerek kalmadi.
 from scoring import optima_score as _bist_optima_score
+from scoring import trend_gostergeleri as _trend_gostergeleri
+
+# v2.0.7.440 (Bahri, 30 Kasim 2026): dusus trendi kurali gostergeleri - (Kategori, Ticker) -> {SMA60_Alti, Ret3M,
+# Hacim_Dusuyor}. Kural (goreli, hacimsiz) portfoy_optimizasyon'da; Hacim_Dusuyor yalnizca kayit icin yazilir. Her kategorinin cekim kodu kendi gecmis serisinden doldurur; build() CSV'ye yazmadan hemen once
+# satirlara isler. Hesaplanamayan varlikta kolonlar BOS kalir (kural o varlikta uygulanmaz, bilinmeyen veri ile elenmez).
+TREND_GOSTERGE = {}
+TREND_KOLONLARI = ("SMA60_Alti", "Ret3M", "Hacim_Dusuyor")
+
+
+def _trend_kaydet(kategori, ticker, close, volume=None):
+    try:
+        TREND_GOSTERGE[(kategori, str(ticker))] = _trend_gostergeleri(close, volume)
+    except Exception as _te:
+        print(f"    [trend] {kategori}/{ticker} hesaplanamadi: {type(_te).__name__}: {_te}")
 
 
 def batch_bist(tickers, surecler=None):
@@ -857,6 +871,7 @@ def batch_bist(tickers, surecler=None):
                                 elif trend == "YUKSELIS" and vol_trend == "AZALIYOR": score_adj = -10
                                 elif trend == "DUSUS" and vol_trend == "ARTIYOR": score_adj = -3
                                 elif trend == "DUSUS" and vol_trend == "AZALIYOR": score_adj = +2
+                    _trend_kaydet("BIST", t, col, sub["Volume"] if "Volume" in sub.columns else None)  # v2.0.7.440
                     win = col.tail(252) if len(col) >= 252 else col
                     if len(win) >= 20:
                         cummax = win.cummax()
@@ -1739,6 +1754,7 @@ def build():
                 # - boylece Kripto listesi de Detay sayfasiyla AYNI sayiyi
                 # gosterir. Ek ag istegi YOK - h zaten cekilmisti.
                 _vol_series = h["Volume"] if "Volume" in h.columns else None
+                _trend_kaydet("KRIPTO", t, col, _vol_series)   # v2.0.7.440
                 _score_adj, _dd_adj = _hacim_dd_duzeltmesi(col, _vol_series, ret)
                 _base = _bist_optima_score(rsi, ret, vol_k, False)
                 _full_skor = max(0.0, min(100.0, round(_base + _score_adj + _dd_adj, 1)))
@@ -1868,9 +1884,11 @@ def build():
         _ma.gece_guncelle()
         _a = _ma.yukle()
         for _t in _ma.ARSIV_KEYLERI:
-            _oz = _ma.ozet(_ma.seri(_a, _t))
+            _sr = _ma.seri(_a, _t)
+            _oz = _ma.ozet(_sr)
             if _oz:
                 _arsiv_ozetleri[_t] = _oz
+                _trend_kaydet("MADEN", _t, _sr)   # v2.0.7.440: kendi TL arsivimiz (hacim yok)
     except Exception as _ma_err:
         print(f"  [maden_arsiv] Atlaniyor: {_ma_err}")
 
@@ -1984,6 +2002,7 @@ def build():
             rets  = col.pct_change().dropna()
             vol   = round(float(rets.std() * (252 ** 0.5) * 100), 1) if len(rets) > 10 else 15.0
             _vol_series = hist["Volume"] if "Volume" in hist.columns else None
+            _trend_kaydet("DOVIZ", f"{kod}TRY", col, _vol_series)   # v2.0.7.440
             _score_adj, _dd_adj = _hacim_dd_duzeltmesi(col, _vol_series, ret)
             _base = _bist_optima_score(rsi, ret, vol, False)
             full_skor = max(0.0, min(100.0, round(_base + _score_adj + _dd_adj, 1)))
@@ -2075,6 +2094,12 @@ def build():
         print(f"  [Harem/canlidoviz yedek] {_harem_yedek_sayisi} kur tamamlandi.")
 
     # ── Kaydet ────────────────────────────────────────────────
+    # v2.0.7.440: dusus trendi gostergeleri (TEFAS satirlarinda tefas_client yazar; burada ezilmez)
+    for _r in all_rows:
+        _tg = TREND_GOSTERGE.get((_r.get("Kategori"), str(_r.get("Ticker"))))
+        if _tg:
+            for _k in TREND_KOLONLARI:
+                _r[_k] = _tg.get(_k)
     df = pd.DataFrame(all_rows)
     for col in ["RSI", "Ret1M"]:
         df[col] = pd.to_numeric(df[col], errors="coerce").fillna(50.0 if col == "RSI" else 0.0)
