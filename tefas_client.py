@@ -772,6 +772,7 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
     df_t[VOL_KAYNAK_KOLONU] = VOL_KAYNAK_RISK   # v2.0.7.391: gercek volatilite hesaplananlar asagida GERCEK olur
     df_t[YAS_KADEME_KOLONU] = None           # v2.0.7.415: arsiv yeterliyse asagida 0-3 olur, aksi halde BOS
     df_t[GENC_FON_KOLONU] = None             # v2.0.7.392: arsiv yeterliyse asagida True/False olur, aksi halde BOS (bilinmiyor)
+    df_t["SMA60_Alti"] = None                # v2.0.7.440: dusus trendi kurali (60+ NAV gunu varsa True/False, aksi halde BOS)
 
     parcalar, son_fiyat_tarihi = [], {}
     for kind in ["YAT", "EMK", "BYF"]:
@@ -795,12 +796,14 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
         d["fiyat"] = pd.to_numeric(d["fiyat"], errors="coerce")
         d = d.dropna(subset=["ticker", "tarih", "fiyat"]).sort_values(["ticker", "tarih"])
 
-        r1, r3, rsi, tarih, volr = {}, {}, {}, {}, {}
+        r1, r3, rsi, tarih, volr, sma = {}, {}, {}, {}, {}, {}
         for ticker, grp in d.groupby("ticker"):
             s = grp.set_index("tarih")["fiyat"]
             _v = gercek_volatilite(s)             # v2.0.7.391: Ret1M hesaplanamasa bile volatilite bagimsiz
             if _v is not None:
                 volr[ticker] = _v
+            if len(s) >= 60:                      # v2.0.7.440: son NAV, son 60 NAV'in ortalamasinin altinda mi
+                sma[ticker] = bool(float(s.iloc[-1]) < float(s.tail(60).mean()))
             if len(s) < 15:                       # RSI(14) icin yeterli veri yok
                 continue
             son = float(s.iloc[-1])
@@ -820,6 +823,7 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
         df_t.loc[m, "Ret3M"] = tk.map(r3).combine_first(df_t.loc[m, "Ret3M"])
         df_t.loc[m, "RSI"] = tk.map(rsi).combine_first(df_t.loc[m, "RSI"])
         df_t.loc[m, GETIRI_TARIHI_KOLONU] = tk.map(tarih)
+        df_t.loc[m, "SMA60_Alti"] = tk.map(sma)   # v2.0.7.440 (map: bilinmeyen fon NaN -> kural uygulanmaz)
         if "Vol" in df_t.columns:                 # v2.0.7.391: gercek volatilite (yoksa risk sinifi tahmini kalir)
             _vm = tk.map(volr)
             df_t.loc[m, "Vol"] = _vm.combine_first(pd.to_numeric(df_t.loc[m, "Vol"], errors="coerce"))

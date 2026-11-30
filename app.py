@@ -6611,17 +6611,20 @@ if page=="Ana Sayfa":
     # Elenen kategorileri bildir (v2.0.7.359: metin artik e-postayla AYNI ortak
     # yardimciyla uretiliyor ve "hic aday yok" ile "adayi var ama yarisi
     # kaybetti" ayrimini dogru yapiyor).
-    from portfoy_optimizasyon import elenen_notu, havuz_ozeti, STRATEJI_SECENEK
+    from portfoy_optimizasyon import elenen_notu, havuz_ozeti, trend_notu, STRATEJI_SECENEK
     elenen = _sonuc["elenen"]
     _not = elenen_notu(_sonuc)
     if _not:
         st.info(_not)
+    _trend_not = trend_notu(_sonuc)     # v2.0.7.440: dusus trendi kurali ile disarida kalanlar
+    if _trend_not:
+        st.caption(_trend_not)
     for _uyari in _sonuc.get("uyarilar", []):
         st.warning(_uyari)      # v2.0.7.363: ornegin bayat TEFAS getiri verisi nedeniyle disarida birakma
     st.markdown(
         f"<div style='font-size:13px;color:#1b2a4a;margin:2px 0 6px 0;'>"
         f"<b>Strateji:</b> {STRATEJI_SECENEK[_sonuc['strateji']]} &nbsp;|&nbsp; "
-        f"<b>Uygun aday havuzu</b> (skor ≥ 60 ve pozitif 1A getiri): {havuz_ozeti(_sonuc)}"
+        f"<b>Uygun aday havuzu</b> (skor ≥ 60, pozitif 1A getiri, düşüş trendinde değil): {havuz_ozeti(_sonuc)}"
         f"</div>", unsafe_allow_html=True)
     if karsilanamayan_kategoriler:
         st.info(f"Şu kategorilerde ayrılan bütçe, havuzdaki hiçbir varlığın "

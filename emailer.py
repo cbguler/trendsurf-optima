@@ -297,14 +297,16 @@ def _build_opt_section(df_uni: pd.DataFrame, budget: float,
     # v1.8 - Butce dagildi banner'i (Streamlit Ana Sayfa ile ayni davranis)
     # v2.0.7.359: metin ve strateji/aday havuzu satiri artik Ana Sayfa'yla AYNI
     # ortak yardimcilardan (portfoy_optimizasyon.py) uretiliyor.
-    from portfoy_optimizasyon import elenen_notu, havuz_ozeti, STRATEJI_SECENEK
+    from portfoy_optimizasyon import elenen_notu, havuz_ozeti, trend_notu, STRATEJI_SECENEK
     banner_html = ""
     if not watchlist_mode:
         _not = elenen_notu(_sonuc)
         _durum = (f"<b>Strateji:</b> {STRATEJI_SECENEK.get(_sonuc.get('strateji'), '')} &nbsp;|&nbsp; "
-                  f"<b>Uygun aday havuzu</b> (skor &ge; 60, pozitif 1A getiri): {havuz_ozeti(_sonuc)}")
+                  f"<b>Uygun aday havuzu</b> (skor &ge; 60, pozitif 1A getiri, düşüş trendinde değil): {havuz_ozeti(_sonuc)}")
         _uyarilar = "".join(f"<b style='color:#b71c1c'>Uyarı:</b> {u}<br>" for u in _sonuc.get("uyarilar", []))
-        _icerik = _uyarilar + (f"<b>Bütçe Dağılımı Notu:</b> {_not}<br>" if _not else "") + _durum
+        _trend_not = trend_notu(_sonuc)     # v2.0.7.440
+        _icerik = (_uyarilar + (f"<b>Bütçe Dağılımı Notu:</b> {_not}<br>" if _not else "")
+                   + (f"{_trend_not}<br>" if _trend_not else "") + _durum)
         banner_html = f"""
     <div style="background:#fff8e1;border-left:4px solid #f0a830;
                 padding:10px 12px;margin:10px 0 0 0;font-size:11px;color:#5a4a1a;

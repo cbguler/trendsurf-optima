@@ -25,6 +25,7 @@ import time
 import pandas as pd
 
 from scoring import optima_score as _optima_score_fn
+from scoring import dusus_trendinde_mi as _dusus_trendinde_mi
 
 STRATEJILER = ("kuresel", "kategori_guvenceli")
 
@@ -148,7 +149,7 @@ def optimize_portfolio(df_uni: pd.DataFrame, budget: float, risk_weights: dict,
         strateji = "kuresel"
     sonuc = {"secilenler": [], "elenen": [], "karsilanamayan": [],
              "havuz_sayilari": {}, "strateji": strateji, "kalan_butce": float(budget or 0),
-             "uyarilar": []}
+             "uyarilar": [], "trend_elenen": {}}
     if df_uni is None or df_uni.empty:
         return sonuc
 
@@ -175,6 +176,16 @@ def optimize_portfolio(df_uni: pd.DataFrame, budget: float, risk_weights: dict,
         # AL gibi onerilmez (TUM kategoriler); izleme listesi modunda kullanicinin secimi etiketiyle gosterilir.
         if not watchlist_mode and "Piyasa_Tedbiri" in df_c.columns:
             df_c = df_c[df_c["Piyasa_Tedbiri"].fillna("").astype(str) == ""]
+        # v2.0.7.440 (Bahri, 30 Kasim 2026): dusus trendindeki varlik (fiyat 60 gunluk ortalamanin altinda + 3 aylik
+        # getiri negatif + hacim/para akisi dusuyor; hacim verisi yoksa ilk iki sart) optimizasyon tablosuna ALINMAZ.
+        # Izleme listesi modunda kullanicinin secimi korunur. Gosterge kolonlari yoksa (eski CSV) kural uygulanmaz.
+        if not watchlist_mode and not df_c.empty and {"SMA60_Alti", "Ret3M"} <= set(df_c.columns):
+            _hd = df_c["Hacim_Dusuyor"] if "Hacim_Dusuyor" in df_c.columns else pd.Series(None, index=df_c.index)
+            _dt = pd.Series([_dusus_trendinde_mi(a, r, h) for a, r, h in
+                             zip(df_c["SMA60_Alti"], df_c["Ret3M"], _hd)], index=df_c.index)
+            if _dt.any():
+                sonuc["trend_elenen"][cat] = int(_dt.sum())
+                df_c = df_c[~_dt]
         if df_c.empty:
             sonuc["havuz_sayilari"][cat] = 0
             continue
@@ -299,6 +310,16 @@ def elenen_notu(sonuc: dict) -> str:
         parcalar.append("adayları var ancak şu an diğer kategorilerin adaylarından daha düşük "
                         f"skorlu kaldı: {', '.join(yarisi_kaybeden)}")
     return "Bütçe diğer kategorilere dağıtıldı - " + "; ".join(parcalar) + "."
+
+
+def trend_notu(sonuc: dict) -> str:
+    """v2.0.7.440: dusus trendi kurali nedeniyle tabloya alinmayan varlik sayilari (uygulama ve e-posta ayni metin)."""
+    te = {c: n for c, n in (sonuc.get("trend_elenen") or {}).items() if n}
+    if not te:
+        return ""
+    sayilar = ", ".join(f"{c} {n}" for c, n in sorted(te.items(), key=lambda x: (-x[1], x[0])))
+    return ("Düşüş trendi kuralı (fiyat 60 günlük ortalamanın altında, 3 aylık getiri negatif, hacim düşüyor; "
+            f"hacim verisi olmayan varlıkta ilk iki şart) nedeniyle tabloya alınmayan: {sayilar}.")
 
 
 def havuz_ozeti(sonuc: dict) -> str:
