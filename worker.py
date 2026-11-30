@@ -786,6 +786,18 @@ def fetch_bist_names_fast(tickers: list) -> dict:
 # hicbir cagri satirinin degismesine gerek kalmadi.
 from scoring import optima_score as _bist_optima_score
 from scoring import trend_gostergeleri as _trend_gostergeleri
+from scoring import vol_esiklerini_hesapla as _vol_esiklerini_hesapla, vol_esiklerini_ayarla as _vol_esiklerini_ayarla
+
+# v2.0.7.441 (Bahri, 30 Kasim 2026): volatilite puani kategori ici sira ile verilir; esikler ancak TUM evrenin
+# Vol'u bilindiginde belli olur. Bu yuzden worker'in kendi hesapladigi Optima_Skor'larin (BIST, Kripto, Doviz)
+# bilesenleri burada saklanir ve build() sonunda, yazilacak verinin KENDI esikleriyle yeniden hesaplanir.
+# (Kategori, Ticker) -> {"adj": hacim+DD duzeltmesi, "temel": bool, "pb", "pe", "dy"}
+SKOR_BILESEN = {}
+
+
+def _skor_bileseni_kaydet(kategori, ticker, adj, temel=False, pb=None, pe=None, dy=None):
+    SKOR_BILESEN[(kategori, str(ticker))] = {"adj": float(adj or 0), "temel": bool(temel),
+                                             "pb": pb, "pe": pe, "dy": dy}
 
 # v2.0.7.440 (Bahri, 30 Kasim 2026): dusus trendi kurali gostergeleri - (Kategori, Ticker) -> {SMA60_Alti, Ret3M,
 # Hacim_Dusuyor}. Kural (goreli, hacimsiz) portfoy_optimizasyon'da; Hacim_Dusuyor yalnizca kayit icin yazilir. Her kategorinin cekim kodu kendi gecmis serisinden doldurur; build() CSV'ye yazmadan hemen once
@@ -1626,6 +1638,7 @@ def build():
         _base = _bist_optima_score(r["RSI"], r["Ret1M"], r["Vol"], True, _pb, _pe, _dy)
         _total_adj = r.pop("_score_adj", 0) + r.pop("_dd_adj", 0)
         r["Optima_Skor"] = max(0.0, min(100.0, round(_base + _total_adj, 1)))
+        _skor_bileseni_kaydet("BIST", r["Ticker"], _total_adj, True, _pb, _pe, _dy)   # v2.0.7.441
         # v2.0.5: Temel analiz bilesenlerini CSV'ye de yaz - Firsat Radari
         # (firsat_radari.py) gunduz taramalarinda yfinance'i 611 kez daha
         # yormadan ayni temel veriyle worker ile BIREBIR ayni skoru uretsin.
@@ -1756,6 +1769,7 @@ def build():
                 _vol_series = h["Volume"] if "Volume" in h.columns else None
                 _trend_kaydet("KRIPTO", t, col, _vol_series)   # v2.0.7.440
                 _score_adj, _dd_adj = _hacim_dd_duzeltmesi(col, _vol_series, ret)
+                _skor_bileseni_kaydet("KRIPTO", t, _score_adj + _dd_adj)   # v2.0.7.441
                 _base = _bist_optima_score(rsi, ret, vol_k, False)
                 _full_skor = max(0.0, min(100.0, round(_base + _score_adj + _dd_adj, 1)))
                 return (t, p, rsi, ret, vol_k, _full_skor)
@@ -2004,6 +2018,7 @@ def build():
             _vol_series = hist["Volume"] if "Volume" in hist.columns else None
             _trend_kaydet("DOVIZ", f"{kod}TRY", col, _vol_series)   # v2.0.7.440
             _score_adj, _dd_adj = _hacim_dd_duzeltmesi(col, _vol_series, ret)
+            _skor_bileseni_kaydet("DOVIZ", f"{kod}TRY", _score_adj + _dd_adj)   # v2.0.7.441
             _base = _bist_optima_score(rsi, ret, vol, False)
             full_skor = max(0.0, min(100.0, round(_base + _score_adj + _dd_adj, 1)))
             return fiyat, rsi, ret, vol, full_skor
@@ -2094,6 +2109,24 @@ def build():
         print(f"  [Harem/canlidoviz yedek] {_harem_yedek_sayisi} kur tamamlandi.")
 
     # ── Kaydet ────────────────────────────────────────────────
+    # v2.0.7.441: volatilite esikleri yazilacak verinin KENDISINDEN; worker'in hesapladigi skorlar bu esiklerle
+    # yeniden hesaplanir (uygulama ayni CSV'den ayni esikleri okur -> liste ve detay tutarli).
+    try:
+        _esikler = _vol_esiklerini_hesapla(pd.DataFrame(all_rows))
+        _vol_esiklerini_ayarla(_esikler)
+        _yeniden = 0
+        for _r in all_rows:
+            _b = SKOR_BILESEN.get((_r.get("Kategori"), str(_r.get("Ticker"))))
+            if not _b or _r.get("Optima_Skor") is None or float(_r.get("Son_Fiyat", 0) or 0) <= 0:
+                continue
+            _taban = _bist_optima_score(_r["RSI"], _r["Ret1M"], _r["Vol"], _b["temel"], _b["pb"], _b["pe"], _b["dy"],
+                                        kategori=_r.get("Kategori"), tur=_r.get("Tur"))
+            _r["Optima_Skor"] = max(0.0, min(100.0, round(_taban + _b["adj"], 1)))
+            _yeniden += 1
+        print(f"  [vol-esik] {len(_esikler)} grup icin kategori ici volatilite esigi; {_yeniden} skor yeniden hesaplandi.")
+    except Exception as _ve:
+        print(f"  [vol-esik] atlandi (skorlar sabit esiklerle kaldi): {type(_ve).__name__}: {_ve}")
+
     # v2.0.7.440: dusus trendi gostergeleri (TEFAS satirlarinda tefas_client yazar; burada ezilmez)
     for _r in all_rows:
         _tg = TREND_GOSTERGE.get((_r.get("Kategori"), str(_r.get("Ticker"))))

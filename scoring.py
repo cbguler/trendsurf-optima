@@ -20,7 +20,127 @@ tek kaynak, iki kopya yok.
 """
 
 
-def _teknik_alt_skor(rsi, ret1m, vol=30.0):
+# ─────────────────────────────────────────────────────────────────────────────
+# v2.0.7.441 (Bahri'nin karari, 30 Kasim 2026): VOLATILITE PUANI KATEGORI ICI SIRAYLA
+# "Hisse senetleri ve fonlarin volatiliteleri iki ayri sekilde degerlendirilmelidir, elma ve armut gibi
+# toplayamayiz." Eski sabit esiklerle (Vol<20:15, <35:10, <55:5, digeri 0) fonlarin %65'i tam puan aliyor,
+# hicbir hisse alamiyor, hisselerin %44'u sifir aliyordu (30.11.2026 evreni). Artik varlik KENDI GRUBUYLA
+# karsilastirilir: grubun en dusuk oynaklikli %25'i 15, sonraki %25'i 10, sonraki %25'i 5, en oynak %25'i 0 puan.
+# Grup: BIST/Kripto/Doviz/Maden = kategori; TEFAS = fon turu (Tur) (Bahri: "fon turune gore"); 5'ten az uyeli
+# fon turu TEFAS geneline, 5'ten az uyeli kategori eski sabit esiklere duser. Esikler optimized_universe.csv'nin
+# KENDISINDEN (fiyati olan, gercek gecmisi olan, Vol'u risk sinifindan tahmin EDILMEMIS satirlar) hesaplanir;
+# worker gece derlemesinde esikleri yazdigi verinin kendisinden ayarlar (vol_esiklerini_ayarla) - boylece
+# liste (CSV skoru) ve detay (canli hesap) ayni esikleri kullanir. kategori verilmeyen cagri eski sabit esikleri
+# kullanir (geriye uyumluluk; tum skor cagrilari kategori gecirecek sekilde guncellendi).
+VOL_GRUP_MIN = 5
+_VOL_SABIT_ESIKLER = (20.0, 35.0, 55.0)      # eski mutlak bantlar (yedek)
+_VOL_ESIK_ELLE = None                        # worker: vol_esiklerini_ayarla(...) ile acikca verilir
+_VOL_ESIK_ONBELLEK = {"anahtar": None, "esikler": {}}
+
+
+def vol_grubu(kategori, tur=None) -> tuple:
+    """Karsilastirma grubu: TEFAS'ta (TEFAS, fon turu), digerlerinde (kategori, "")."""
+    kat = str(kategori or "").strip()
+    if kat == "TEFAS":
+        t = "" if tur is None or (isinstance(tur, float) and tur != tur) else str(tur).strip()
+        return (kat, t)
+    return (kat, "")
+
+
+def vol_esiklerini_hesapla(df) -> dict:
+    """{(kategori, tur): (ceyrek1, medyan, ceyrek3)} - fiyati olan, gecmisi olan ve Vol'u gercek getirilerden
+    hesaplanmis satirlar uzerinden. Uye sayisi VOL_GRUP_MIN'den az olan grup kaydedilmez."""
+    import pandas as _pd
+    if df is None or len(df) == 0 or "Vol" not in df.columns or "Kategori" not in df.columns:
+        return {}
+    d = _pd.DataFrame({"Kategori": df["Kategori"].astype(str),
+                       "Vol": _pd.to_numeric(df["Vol"], errors="coerce")}, index=df.index)
+    m = d["Vol"].notna() & (d["Vol"] > 0)
+    if "Son_Fiyat" in df.columns:
+        m &= _pd.to_numeric(df["Son_Fiyat"], errors="coerce").fillna(0) > 0
+    if "_gecmis_veri_yok" in df.columns:
+        m &= ~df["_gecmis_veri_yok"].map(lambda x: _bool_veya_none(x) is True)
+    if "Vol_Kaynak" in df.columns:
+        m &= df["Vol_Kaynak"].fillna("").astype(str) != "RISK_SINIFI"
+    d = d[m]
+    if d.empty:
+        return {}
+    tur = df.loc[d.index, "Tur"] if "Tur" in df.columns else _pd.Series(None, index=d.index)
+    d["_g"] = [vol_grubu(k, t) for k, t in zip(d["Kategori"], tur)]
+    sonuc = {}
+    for kat, grp in d.groupby("Kategori"):
+        if len(grp) >= VOL_GRUP_MIN:
+            q = grp["Vol"].quantile([0.25, 0.5, 0.75])
+            sonuc[(str(kat), "")] = (float(q.iloc[0]), float(q.iloc[1]), float(q.iloc[2]))
+    for g, grp in d.groupby("_g"):
+        if g[1] and len(grp) >= VOL_GRUP_MIN:
+            q = grp["Vol"].quantile([0.25, 0.5, 0.75])
+            sonuc[g] = (float(q.iloc[0]), float(q.iloc[1]), float(q.iloc[2]))
+    return sonuc
+
+
+def vol_esiklerini_ayarla(esikler):
+    """Esikleri acikca ayarlar (worker gece derlemesi). None -> CSV'den okumaya geri doner."""
+    global _VOL_ESIK_ELLE
+    _VOL_ESIK_ELLE = dict(esikler) if esikler is not None else None
+
+
+def _evren_csv_yolu():
+    import os
+    return os.environ.get("OPTIMA_EVREN_CSV") or os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                             "optimized_universe.csv")
+
+
+def vol_esikleri() -> dict:
+    """Gecerli esikler: acikca ayarlanmissa onlar, yoksa optimized_universe.csv'den (dosya degisince yenilenir)."""
+    if _VOL_ESIK_ELLE is not None:
+        return _VOL_ESIK_ELLE
+    import os
+    yol = _evren_csv_yolu()
+    try:
+        st_ = os.stat(yol)
+        anahtar = (yol, st_.st_mtime_ns, st_.st_size)
+    except OSError:
+        return {}
+    if _VOL_ESIK_ONBELLEK["anahtar"] != anahtar:
+        try:
+            import pandas as _pd
+            _VOL_ESIK_ONBELLEK["esikler"] = vol_esiklerini_hesapla(_pd.read_csv(yol, on_bad_lines="skip"))
+        except Exception:
+            _VOL_ESIK_ONBELLEK["esikler"] = {}
+        _VOL_ESIK_ONBELLEK["anahtar"] = anahtar
+    return _VOL_ESIK_ONBELLEK["esikler"]
+
+
+def vol_esigi(kategori, tur=None):
+    """Varligin grubunun (q1, medyan, q3) esikleri; grup yoksa kategori geneli; o da yoksa None."""
+    if kategori is None:
+        return None
+    e = vol_esikleri()
+    g = vol_grubu(kategori, tur)
+    return e.get(g) or e.get((g[0], ""))
+
+
+def _vol_puani(vol, kategori=None, tur=None):
+    """Volatilite puani (0/5/10/15). Kategori verilirse grup ici ceyreklik sira, yoksa eski sabit bantlar."""
+    try:
+        v = float(vol)
+    except (TypeError, ValueError):
+        v = 30.0
+    q = vol_esigi(kategori, tur)
+    if q:
+        if v <= q[0]: return 15
+        if v <= q[1]: return 10
+        if v <= q[2]: return 5
+        return 0
+    a, b, c = _VOL_SABIT_ESIKLER
+    if v < a: return 15
+    if v < b: return 10
+    if v < c: return 5
+    return 0
+
+
+def _teknik_alt_skor(rsi, ret1m, vol=30.0, kategori=None, tur=None):
     """RSI Zonu (0-25) + Momentum (0-35) + Volatilite (0-15) = maks 75.
     v2.0.7.79'da optima_score()'dan ayrildi (Bahri'nin talebi, YAYLA
     ornegi) - "Skor Bilesimi" paneli artik BUNU dogrudan cagirir, boylece
@@ -40,10 +160,7 @@ def _teknik_alt_skor(rsi, ret1m, vol=30.0):
     elif ret1m >= -5: mom = 4
     else: mom = 0
 
-    if vol < 20: vol_s = 15
-    elif vol < 35: vol_s = 10
-    elif vol < 55: vol_s = 5
-    else: vol_s = 0
+    vol_s = _vol_puani(vol, kategori, tur)   # v2.0.7.441: kategori ici sira (kategori yoksa sabit bantlar)
 
     return rsi_s + mom + vol_s   # maks 75
 
@@ -67,7 +184,7 @@ def _temel_alt_skor(pb=None, pe=None, dy=None):
     return min(25, fund_s)   # maks 25
 
 
-def optima_score(rsi, ret1m, vol=30.0, has_fundamental=False, pb=None, pe=None, dy=None):
+def optima_score(rsi, ret1m, vol=30.0, has_fundamental=False, pb=None, pe=None, dy=None, kategori=None, tur=None):
     """
     Optima Skoru (0-100): teknik + temel faktörler.
     Ağırlıklar: RSI Zonu 25%, Momentum 35%, Volatilite 15% (teknik toplam
@@ -76,7 +193,7 @@ def optima_score(rsi, ret1m, vol=30.0, has_fundamental=False, pb=None, pe=None, 
     tek kaynak haline getirildi. v2.0.7.132'de app.py'den scoring.py'ye
     taşındı (bkz. modül docstring'i).
     """
-    teknik = _teknik_alt_skor(rsi, ret1m, vol)   # 0-75
+    teknik = _teknik_alt_skor(rsi, ret1m, vol, kategori, tur)   # 0-75 (v2.0.7.441: kategori ici volatilite)
 
     if has_fundamental:
         temel = _temel_alt_skor(pb, pe, dy)      # 0-25
@@ -171,7 +288,7 @@ def sinyal_sinirla(lbl, cls, sinirli):
 
 
 def optima_score_breakdown(rsi, ret1m, vol=30.0, has_fundamental=False,
-                            pb=None, pe=None, dy=None):
+                            pb=None, pe=None, dy=None, kategori=None, tur=None):
     """v2.0.7.144 (Bahri'nin talebi, 18 Ağustos 2026): "Optima Skor'u
     oluşturan unsurları pasta grafik olarak görebilmek istiyorum" -
     optima_score() ile TAMAMEN AYNI hesaplamayı yapar ama TEK bir sayı
@@ -190,7 +307,7 @@ def optima_score_breakdown(rsi, ret1m, vol=30.0, has_fundamental=False,
     (F/K, PD/DD, Temettü Verimi sadece has_fundamental=True ise dahil
     edilir.)
     """
-    rsi_s, mom_s, vol_s = _teknik_alt_skor_ayristirilmis(rsi, ret1m, vol)
+    rsi_s, mom_s, vol_s = _teknik_alt_skor_ayristirilmis(rsi, ret1m, vol, kategori, tur)
 
     if has_fundamental:
         fk_s, pdd_s, temettu_s = _temel_alt_skor_ayristirilmis(pb, pe, dy)
@@ -208,7 +325,7 @@ def optima_score_breakdown(rsi, ret1m, vol=30.0, has_fundamental=False,
     }
 
 
-def _teknik_alt_skor_ayristirilmis(rsi, ret1m, vol=30.0):
+def _teknik_alt_skor_ayristirilmis(rsi, ret1m, vol=30.0, kategori=None, tur=None):
     """_teknik_alt_skor()'un AYNI eşik değerleriyle, ayrıştırılmış hali -
     optima_score_breakdown() için. _teknik_alt_skor()'un kendisi
     değiştirilmedi (dış davranış aynı kalsın diye)."""
@@ -225,10 +342,7 @@ def _teknik_alt_skor_ayristirilmis(rsi, ret1m, vol=30.0):
     elif ret1m >= -5: mom = 4
     else: mom = 0
 
-    if vol < 20: vol_s = 15
-    elif vol < 35: vol_s = 10
-    elif vol < 55: vol_s = 5
-    else: vol_s = 0
+    vol_s = _vol_puani(vol, kategori, tur)   # v2.0.7.441
 
     return rsi_s, mom, vol_s
 

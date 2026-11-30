@@ -323,14 +323,14 @@ def _compute_ret_1m(closes: pd.Series) -> float:
 
 
 @st.cache_data(ttl=900, show_spinner=False)
-def _teknik_skor_100(rsi, ret1m, vol=30.0):
+def _teknik_skor_100(rsi, ret1m, vol=30.0, kategori=None):
     """v2.0.7.132 (Bahri'nin bulgusu, TUPRS/scoring celiskileri): bu artik
     ayri bir kopya DEGIL - scoring.py'deki TEK kaynagi cagirir. Onceki not
     (v2.0.7.86, artik gecersiz): "worker.py'yi buraya import etmek riskli"
     - dogruydu, ama scoring.py YAN ETKISIZ (sadece saf fonksiyonlar), bu
     yuzden guvenle import edilebiliyor."""
     from scoring import optima_score
-    return optima_score(rsi, ret1m, vol=vol, has_fundamental=False)
+    return optima_score(rsi, ret1m, vol=vol, has_fundamental=False, kategori=kategori)   # v2.0.7.441
 
 
 def _hacim_dd_duzeltmesi_maden(close_series, volume_series, ret1m):
@@ -439,7 +439,7 @@ def _fetch_maden_history_canlidoviz(bp_code: str) -> tuple:
         vol = round(float(rets.std() * (252 ** 0.5) * 100), 1) if len(rets) > 10 else 25.0
         _vol_series = h["Volume"] if "Volume" in h.columns else None
         _score_adj, _dd_adj = _hacim_dd_duzeltmesi_maden(closes, _vol_series, ret)
-        _base = _teknik_skor_100(rsi, ret, vol)
+        _base = _teknik_skor_100(rsi, ret, vol, "MADEN")
         full_skor = max(0.0, min(100.0, round(_base + _score_adj + _dd_adj, 1)))
         print(f"  [live_data] MADEN history OK ({bp_code}): son={son}, son_veri_tarihi={h.index[-1] if hasattr(h,'index') else '?'}")
         return (son, rsi, ret, full_skor)
