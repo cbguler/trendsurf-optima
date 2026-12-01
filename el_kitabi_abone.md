@@ -433,15 +433,18 @@ alınması gerektiğini" anlamak için kullanılır:
 ### Fon Grafiklerindeki Net Para Akışı Çubukları
 
 TEFAS fonlarında borsadaki gibi bir işlem hacmi yoktur. Bunun yerine fon
-grafiklerinin alt panelinde **günlük net para akışı** gösterilir: fonun
-pay sayısındaki günlük değişim × fon fiyatı. Sıfırın üstündeki çubuklar o
-gün fona giren parayı, altındakiler fondan çıkan parayı gösterir. Çubuğun
-üzerine gelince TL tutarı ve yatırımcı sayısı görünür. Bu veri son
-yaklaşık 3 ay için TEFAS'tan alınır (v2.0.7.442).
+grafiklerinin alt panelinde **günlük para akışı** gösterilir: fonun pay
+sayısındaki günlük değişim × fon fiyatı. Görünüm hisse ve kriptolardaki
+hacim çubuklarıyla aynıdır (v2.0.7.449): çubuğun yüksekliği o gün fona
+giren ya da fondan çıkan paranın büyüklüğüdür; **mavi** çubuk net para
+girişi, **lacivert** çubuk net para çıkışıdır. Çubuğun üzerine gelince
+"Net giriş +... TL" ya da "Net çıkış -... TL" ve yatırımcı sayısı görünür.
+Bu veri son yaklaşık 3 ay için TEFAS'tan alınır.
 
-Hisse ve kriptolardaki hacim çubuklarıyla aynı bilgi değildir: hacim her
-zaman pozitiftir ve ne kadar işlem yapıldığını gösterir; para akışı ise
-giriş (artı) ya da çıkış (eksi) yönünü gösterir.
+Fiyat yükselirken para çıkışı görülebilir: örneğin bir fonun fiyatı bir
+günde sert yükselirken büyük bir yatırımcı fondan çıkabilir. Yatırımcı
+sayısı değişmeden büyük bir çıkış oluyorsa, çıkış tek ya da birkaç büyük
+yatırımcıdan gelmiştir.
 
 ### Skor Bileşimi
 
