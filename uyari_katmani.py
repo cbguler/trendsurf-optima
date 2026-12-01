@@ -11,7 +11,7 @@ app.py, emailer.py, emailer_standalone.py hepsi buradan kullanir. streamlit'e BA
 """
 import pandas as pd
 
-from scoring import get_signal, sinyal_sinirla
+from scoring import get_signal, sinyal_sinirla, trend_risk_uygun_mu
 from piyasa_tedbir import SINYAL_KAPALI, SINYAL_TEDBIR, SINYAL_KISITLI
 from kap_risk import SINYAL_KAP_AGIR, SINYAL_KAP_ORTA
 
@@ -254,8 +254,19 @@ def get_signal_row(row, score, rsi, trend, ma20_oran=None):
     t = tedbir_deger(row)
     if t:
         return t, TEDBIR_SINIF[t]
-    lbl, cls = get_signal(score, rsi, trend, satir_ma20_orani(row, ma20_oran))
+    lbl, cls = get_signal(score, rsi, trend, satir_ma20_orani(row, ma20_oran), satir_trend_uygun(row))
     return sinyal_sinirla(lbl, cls, veri_sinirli_mi(row))
+
+
+def satir_trend_uygun(row) -> bool:
+    """v2.0.7.448: AL sinyali = Trend-Risk uygunlugu (SMA60_Alti False ve Ret3M > 0; kriptoda stabil coin haric),
+    satirin CSV kolonlarindan. Satir yoksa False."""
+    if row is None:
+        return False
+    try:
+        return trend_risk_uygun_mu(row.get("SMA60_Alti"), row.get("Ret3M"), row.get("Kategori"), row.get("Ticker"))
+    except Exception:
+        return False
 
 
 def uyari_katmanini_uygula(df):

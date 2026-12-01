@@ -303,16 +303,45 @@ def sat_mi(ma20_oran) -> bool:
     return f < SAT_MA20_ORAN
 
 
-def get_signal(score, rsi, trend, ma20_oran=None):
-    """Etiketler: GUCLU AL (skor >= 80), KADEMELI AL (>= 60), TUT IZLE, SAT.
-    v2.0.7.444: SAT yalniz fiyat/MA20 oranina baglidir ve her seyden once gelir; skoru dusuk ama fiyati
-    ortalamanin %2 altina inmemis varlik TUT IZLE olur (eskiden skor < 40 + dusus trendi NET SAT idi)."""
+# v2.0.7.448 (1 Aralik 2026, Bahri'nin karari - "Tum sinyaller Trend-Risk'ten"): sinyal artik Optima skorundan
+# DEGIL, Trend-Risk kuralindan uretilir (butce tablosu "al" derken ayni satirda TUT IZLE yaziyordu):
+#   SAT      : fiyat < 0,98 x 20 gunluk ortalama (v2.0.7.444; her seyden once)
+#   AL       : Trend-Risk'e uygun - fiyat 60 gunluk ortalamanin ustunde VE 3 aylik getiri pozitif
+#              (kripto diliminde stabil coin ve altin tokenleri haric)
+#   TUT IZLE : diger her durum (gostergeler bilinmiyorsa da)
+# GUCLU AL / KADEMELI AL kaldirildi. Optima skoru tablolarda bilgi olarak gosterilmeye devam eder.
+AL_ETIKET, AL_SINIF = "AL", "sig-g"
+TUT_ETIKET, TUT_SINIF = "TUT İZLE", "sig-t"
+
+# Kripto diliminde Trend-Risk adayi olamayanlar: fiyati dolara/avroya ya da altina bagli tokenler (v2.0.7.445'te
+# portfoy_optimizasyon'da tanimlandi; sinyal de kullandigi icin buraya tasindi). TL'nin deger kaybi bunlarin 3 aylik
+# getirisini pozitif, volatilitesini dusuk gosterir; geri testte fiilen dolar tutmak demekti.
+TR_HARIC_KRIPTO = frozenset({"USDT", "USDC", "DAI", "FDUSD", "TUSD", "BUSD", "USDP", "PYUSD", "USDE", "USDD",
+                             "EURC", "EURT", "EURI", "PAXG", "XAUT"})
+
+
+def trend_risk_uygun_mu(sma60_alti, ret3m, kategori=None, ticker=None) -> bool:
+    """Trend-Risk uygunlugu (butce optimizasyonu ve AL sinyali ayni fonksiyonu kullanir): fiyat 60 gunluk
+    ortalamanin ustunde (SMA60_Alti False) VE Ret3M > 0. Gosterge bilinmiyorsa False. KRIPTO'da TR_HARIC_KRIPTO
+    tickerlari False."""
+    if _bool_veya_none(sma60_alti) is not False:
+        return False
+    r = _sayi_veya_none(ret3m)
+    if r is None or r <= 0:
+        return False
+    if str(kategori or "").upper() == "KRIPTO" and str(ticker or "").strip().upper() in TR_HARIC_KRIPTO:
+        return False
+    return True
+
+
+def get_signal(score, rsi, trend, ma20_oran=None, trend_uygun=None):
+    """Etiketler: SAT, AL, TUT IZLE (v2.0.7.448). score/rsi/trend artik etiketi belirlemez; eski cagrilar bozulmasin
+    diye imzada duruyor. trend_uygun: trend_risk_uygun_mu() sonucu (satirsiz cagrida None -> TUT IZLE)."""
     if sat_mi(ma20_oran):
         return SAT_ETIKET, SAT_SINIF
-    if score >= 80: lbl, cls = ("GÜÇLÜ AL", "sig-g") if trend == "YUKSELIS" and 35 <= rsi <= 65 else ("KADEMELİ AL", "sig-k")
-    elif score >= 60: lbl, cls = ("KADEMELİ AL", "sig-k") if (trend == "YUKSELIS" or 35 <= rsi <= 65) else ("TUT İZLE", "sig-t")
-    else: lbl, cls = ("TUT İZLE", "sig-t")
-    return lbl, cls
+    if trend_uygun:
+        return AL_ETIKET, AL_SINIF
+    return TUT_ETIKET, TUT_SINIF
 
 
 # v2.0.7.378 (9 Ekim 2026, Bahri'nin karari): BIST hissesinin fiyat gecmisi 260 islem gununden
@@ -328,7 +357,7 @@ def get_signal(score, rsi, trend, ma20_oran=None):
 GECMIS_GUN_ESIK = 260
 YAS_ESIKLERI = {"BIST": (260, 520, 780), "KRIPTO": (365, 730, 1095)}
 YAS_CARPANLARI = (0.70, 0.80, 0.90)      # kademe 0, 1, 2; kademe 3 = 1,00
-_AL_ETIKETLERI = ("GÜÇLÜ AL", "KADEMELİ AL")
+_AL_ETIKETLERI = ("AL", "GÜÇLÜ AL", "KADEMELİ AL")   # v2.0.7.448: AL (eski ikisi geriye uyum icin)
 
 
 def gecmis_gun_say(close) -> int:
