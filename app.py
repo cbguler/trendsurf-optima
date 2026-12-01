@@ -7663,9 +7663,11 @@ elif page=="Portföyüm":
         isaret = "+" if xf > 0 else ("-" if xf < 0 else "")
         return f"{isaret}{taban}{'%' if yuzde else ''}"
 
-    df_show["Miktar"] = df_show["Miktar"].apply(lambda v: fmt_tr(v, 2))
-    df_show["Alış"]   = df_show["Alış"].apply(lambda v: fmt_tr(v, 6))
-    df_show["Güncel"] = df_show["Güncel"].apply(lambda v: fmt_tr(v, 6))
+    # v2.0.7.443: cok kucuk miktar (BTC 0,0024) ve buyuk fiyat (BTC 4.067.140) icin uyarlanir ondalik (bicim.py)
+    from bicim import miktar_tr as _miktar_tr, fiyat_tr as _fiyat_tr
+    df_show["Miktar"] = df_show["Miktar"].apply(_miktar_tr)
+    df_show["Alış"]   = df_show["Alış"].apply(_fiyat_tr)
+    df_show["Güncel"] = df_show["Güncel"].apply(_fiyat_tr)
     df_show["Toplam"] = df_show["Toplam"].apply(lambda v: fmt_tr(v, 2))
     df_show["K/Z"]    = df_show["K/Z"].apply(lambda v: _fmt_tr_isaretli(v, 2))
     df_show["K/Z %"]  = df_show["K/Z %"].apply(lambda v: _fmt_tr_isaretli(v, 2, yuzde=True))
@@ -7722,8 +7724,9 @@ elif page=="Portföyüm":
             "Tarih":  st.column_config.TextColumn(width="small"),
             "Miktar": st.column_config.TextColumn(width=64, alignment="right"),
             "Birim":  st.column_config.TextColumn(width=54),
-            "Alış":   st.column_config.TextColumn(width="small", alignment="right", help="Alış fiyatı (TL)"),
-            "Güncel": st.column_config.TextColumn(width="small", alignment="right", help="Güncel piyasa fiyatı (TL)"),
+            # v2.0.7.443: BTC gibi milyonluk fiyatlar (4.067.140,00) sigsin diye 92 piksel
+            "Alış":   st.column_config.TextColumn(width=92, alignment="right", help="Alış fiyatı (TL)"),
+            "Güncel": st.column_config.TextColumn(width=92, alignment="right", help="Güncel piyasa fiyatı (TL)"),
             "Toplam": st.column_config.TextColumn(width="small", alignment="right", help="Pozisyon toplam değeri (TL)"),
             "K/Z":    st.column_config.TextColumn(width="small", alignment="right", help="Kâr/Zarar (TL) — Toplam − Alış maliyeti"),
             "K/Z %":  st.column_config.TextColumn(width="small", alignment="right", help="Kâr/Zarar yüzdesi"),
