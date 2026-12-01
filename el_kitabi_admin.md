@@ -627,10 +627,18 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   +%0,19 (tek seferlik XCN kazancı hariç) / +%38,65 / +%18,10. Dış
   etken (VIX/Brent) alım filtresi getiriyi artırmadı; yalnız bilgi
   olarak gösterilecek.
-- **Sıradaki:** v2.0.7.445 Trend-Risk'in bütçe optimizasyonunda
-  varsayılan yöntem olması (BIST 4 / TEFAS 3 / maden 1 / döviz 1 /
-  kripto 1, stabil coin ve altın tokenleri hariç, kategori bütçesi
-  zorunlu).
+- **v2.0.7.445 — Trend-Risk varsayılan strateji:** `portfoy_optimizasyon`
+  `strateji="trend_risk"` (`VARSAYILAN_STRATEJI`). Uygunluk
+  `SMA60_Alti == False` ve `Ret3M > 0`, SAT değil, `TR_HARIC_KRIPTO`
+  (stabil coin / altın tokeni) hariç; kategori içi `Ret3M / Vol` sırası;
+  `yer_sayilari` (en büyük artık); eşit pay; dolmayan yer en iyi para
+  piyasası fonu. "kuresel" stratejisinde de yer sayısı risk ağırlığını
+  izler. Veritabanı: `users.portfoy_dagilim_stratejisi` varsayılanı
+  `trend_risk`; init_db bir kez tüm `kuresel` kayıtlarını `trend_risk`e
+  geçirir (işaret: `uygulama_anahtar.goc_v2_0_7_445_trend_risk`),
+  `kategori_guvenceli` seçenlere dokunmaz. Madenlerin kendi TL arşivi
+  10 Ekim 2026'da başladığı için 60 gün / 90 gün dolana kadar maden yeri
+  para piyasası fonuna gider.
 
 ### Ağustos–Eylül 2026 (v2.0.7.100 – v2.0.7.292) — Beklenti Modu, Kaynak Çeşitlendirme, İnteraktif Grafikler
 

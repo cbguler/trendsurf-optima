@@ -431,7 +431,7 @@ if _qp.get("trigger") == "email":
         send_report(_df_uni, portfolio=None, cfg=_cfg,
                     budget=_budget, risk=_risk, max_assets=_max_assets,
                     user_email=_admin_email,
-                    strateji=_kayitli_tr.get("strateji", "kuresel"))
+                    strateji=_kayitli_tr.get("strateji", "trend_risk"))
 
         _dt = _t.time() - _t0
         st.write(f"OK: Email gonderildi ({_dt:.1f}s)")  # fmt_tr bu noktada henuz tanimli degildi (NameError)
@@ -2156,6 +2156,7 @@ def clickable_table(df_show, key, sel_ticker="", col_cfg=None):
         "Optima Skor": 1, "Optima Skoru": 1, "Skor": 1,
         "RSI": 1,
         "Tutar (₺)": 2, "Tutar": 2,
+        "Trend-Risk Puanı": 1, "3A Getiri %": 2,   # v2.0.7.445
     }
     df_show, _turkce_cevrilen = _clickable_table_turkce_format(
         df_show, tuple(_kolon_ondalik.items()))
@@ -3916,7 +3917,7 @@ with st.sidebar:
     # AYNI KAYDI okuyor, bir daha asla sapmayacaklar.
     from db import get_portfoy_ayarlari, set_portfoy_ayarlari
     _kayitli_ayarlar = (get_portfoy_ayarlari(_cur_user["id"]) if _cur_user
-                        else {"butce": 20000.0, "risk": "Orta", "max_varlik": 10, "strateji": "kuresel"})
+                        else {"butce": 20000.0, "risk": "Orta", "max_varlik": 10, "strateji": "trend_risk"})
     _DEFAULT_BUTCE = int(_kayitli_ayarlar["butce"])
 
     st.markdown("**Bütçe (TL)**")
@@ -3948,10 +3949,10 @@ with st.sidebar:
     # v2.0.7.353 (3 Ekim 2026, Bahri'nin talebi - "kullanıcı hangi portföy
     # tarzını tercih ederse emaillerde ve Ana Sayfa portföy bütçesinde AYNI
     # FORMÜL kullanılmalı, kullanıcıya açıklayıcı bir not ile sunulmalı"):
-    from portfoy_optimizasyon import STRATEJI_SECENEK, STRATEJI_ACIKLAMA
-    _secenek_listesi = [STRATEJI_SECENEK["kuresel"], STRATEJI_SECENEK["kategori_guvenceli"]]
-    _kod_by_secenek = {STRATEJI_SECENEK["kuresel"]: "kuresel",
-                       STRATEJI_SECENEK["kategori_guvenceli"]: "kategori_guvenceli"}
+    from portfoy_optimizasyon import STRATEJI_SECENEK, STRATEJI_ACIKLAMA, STRATEJILER, VARSAYILAN_STRATEJI
+    # v2.0.7.445: Trend-Risk (varsayilan, en ustte) + iki eski strateji
+    _secenek_listesi = [STRATEJI_SECENEK[k] for k in STRATEJILER]
+    _kod_by_secenek = {STRATEJI_SECENEK[k]: k for k in STRATEJILER}
     # v2.0.7.359 (Bahri'nin talebi - "combo box degil, alt alta secenekler ve
     # solunda secim kutucugu"): st.radio + sabit key. Baslangic degeri kayitli
     # tercihten SADECE ILK acilista verilir (index parametresi her calismada
@@ -3959,14 +3960,13 @@ with st.sidebar:
     if st.session_state.get("strateji_radio") not in _secenek_listesi:
         st.session_state.pop("strateji_radio", None)   # eski etiketli oturum degeri
     if "strateji_radio" not in st.session_state:
-        st.session_state["strateji_radio"] = _secenek_listesi[
-            1 if _kayitli_ayarlar["strateji"] == "kategori_guvenceli" else 0]
+        st.session_state["strateji_radio"] = STRATEJI_SECENEK.get(
+            _kayitli_ayarlar.get("strateji"), STRATEJI_SECENEK[VARSAYILAN_STRATEJI])
     _secilen_strateji_etiket = st.radio("Bütçe Dağılım Stratejisi", _secenek_listesi,
                                         key="strateji_radio")
     st.markdown(
         "<div class='strateji-not'>"
-        f"<b>{STRATEJI_SECENEK['kuresel']}:</b> {STRATEJI_ACIKLAMA['kuresel']}<br><br>"
-        f"<b>{STRATEJI_SECENEK['kategori_guvenceli']}:</b> {STRATEJI_ACIKLAMA['kategori_guvenceli']}<br><br>"
+        + "".join(f"<b>{STRATEJI_SECENEK[k]}:</b> {STRATEJI_ACIKLAMA[k]}<br><br>" for k in STRATEJILER) +
         "<i>Seçiminiz kaydedilir; Ana Sayfa tablosu ve e-postalar aynı stratejiyle üretilir.</i>"
         "</div>", unsafe_allow_html=True)
     _secilen_strateji = _kod_by_secenek[_secilen_strateji_etiket]
@@ -4045,7 +4045,7 @@ with st.sidebar:
                 if budget <= 0:
                     st.info("Bütçe girilmedi — İzleme Listesi (Top 10) modunda gönderiliyor.")
                 send_report(df_uni2,pf,budget,risk,max_assets,cfg=_ecfg,
-                            strateji=st.session_state.get("_portfoy_stratejisi", "kuresel"))
+                            strateji=st.session_state.get("_portfoy_stratejisi", "trend_risk"))
                 st.success("E-posta gönderildi!")
             except Exception as ex:
                 st.error(f"Hata: {ex}")
@@ -6645,11 +6645,20 @@ if page=="Ana Sayfa":
 
     w=RISK_W[risk]
     st.subheader(f"Önerilen Dağılım — {fmt_tr(budget,0)} ₺  |  Risk: {risk}  |  Max: {max_assets} varlık")
-    st.caption(
-        "**Optima Skoru** = RSI Zonu (25%) + Momentum/Getiri (35%) + Volatilite (15%) + Temel Analiz (25%). "
-        "Her kategori içinde en yüksek Optima Skoruna sahip varlıklar seçilir. "
-        "**Yatırım tavsiyesi değildir.**"
-    )
+    if st.session_state.get("_portfoy_stratejisi", "trend_risk") == "trend_risk":   # v2.0.7.445
+        st.caption(
+            "**Trend-Risk:** fiyatı 60 günlük ortalamanın üstünde ve 3 aylık getirisi pozitif varlıklar, kendi "
+            "kategorisinde 3 aylık getiri / volatilite (risk başına getiri) sırasına göre seçilir; her varlığa eşit "
+            "bütçe ayrılır. **Trend-Risk Puanı** bu sıranın kategori içindeki yüzdeliğidir (en iyi 100). "
+            "**Optima Skoru** = RSI Zonu (25%) + Momentum/Getiri (35%) + Volatilite (15%) + Temel Analiz (25%); "
+            "sinyal etiketine bilgi olarak devam eder. **Yatırım tavsiyesi değildir.**"
+        )
+    else:
+        st.caption(
+            "**Optima Skoru** = RSI Zonu (25%) + Momentum/Getiri (35%) + Volatilite (15%) + Temel Analiz (25%). "
+            "Her kategori içinde en yüksek Optima Skoruna sahip varlıklar seçilir. "
+            "**Yatırım tavsiyesi değildir.**"
+        )
 
     # ── Optimizasyon v2: Min skor eşiği + kalite bazlı ağırlık ──
     MIN_SKOR = 60.0   # Sadece "KADEMELİ AL" ve üstü sinyaller önerilir
@@ -6678,7 +6687,7 @@ if page=="Ana Sayfa":
     # Kullanıcının "Admin El Kitabı" yakınındaki ayardan seçtiği strateji
     # ('kuresel' | 'kategori_guvenceli') burada kullanılıyor.
     from portfoy_optimizasyon import optimize_portfolio
-    _strateji = st.session_state.get("_portfoy_stratejisi", "kuresel")
+    _strateji = st.session_state.get("_portfoy_stratejisi", "trend_risk")
     _sonuc = optimize_portfolio(df_uni, budget, w, max_assets, strateji=_strateji)
 
     opt_rows = []
@@ -6706,13 +6715,16 @@ if page=="Ana Sayfa":
             "Birim": _s["lot"],
             "Tutar (₺)": _s["gercek"],
             "_gercek_fiyat": _s["gercek_fiyat_var"],
+            # v2.0.7.445: Trend-Risk sutunlari (para piyasasi yedeginde puan bos)
+            "Trend-Risk Puanı": _s.get("tr_puan"),
+            "3A Getiri %": _s.get("ret3m"),
         })
 
 
     # Elenen kategorileri bildir (v2.0.7.359: metin artik e-postayla AYNI ortak
     # yardimciyla uretiliyor ve "hic aday yok" ile "adayi var ama yarisi
     # kaybetti" ayrimini dogru yapiyor).
-    from portfoy_optimizasyon import elenen_notu, havuz_ozeti, trend_notu, STRATEJI_SECENEK
+    from portfoy_optimizasyon import elenen_notu, havuz_ozeti, trend_notu, STRATEJI_SECENEK, havuz_kosulu, yer_ozeti
     elenen = _sonuc["elenen"]
     _not = elenen_notu(_sonuc)
     if _not:
@@ -6725,7 +6737,8 @@ if page=="Ana Sayfa":
     st.markdown(
         f"<div style='font-size:13px;color:#1b2a4a;margin:2px 0 6px 0;'>"
         f"<b>Strateji:</b> {STRATEJI_SECENEK[_sonuc['strateji']]} &nbsp;|&nbsp; "
-        f"<b>Uygun aday havuzu</b> (skor ≥ 60, pozitif 1A getiri, düşüş trendinde değil): {havuz_ozeti(_sonuc)}"
+        + (f"<b>Yer dağılımı:</b> {yer_ozeti(_sonuc)} &nbsp;|&nbsp; " if _sonuc.get("yer_sayilari") else "")
+        + f"<b>Uygun aday havuzu</b> ({havuz_kosulu(_sonuc)}): {havuz_ozeti(_sonuc)}"
         f"</div>", unsafe_allow_html=True)
     if karsilanamayan_kategoriler:
         st.info(f"Şu kategorilerde ayrılan bütçe, havuzdaki hiçbir varlığın "
@@ -6797,6 +6810,9 @@ if page=="Ana Sayfa":
         # gösteriyor, df_opt_gelir'den hesaplanmaları bundan etkilenmiyor.
         base_cols = ["Kategori","Ticker","Ad","Optima Skoru","Sinyal","RSI","1A Getiri %",
                      "Emir Fiyatı","Birim","Tutar (₺)"]
+        if _sonuc.get("strateji") == "trend_risk":   # v2.0.7.445: secimi belirleyen olculer one alinir
+            base_cols = ["Kategori","Ticker","Ad","Trend-Risk Puanı","3A Getiri %","Optima Skoru","Sinyal",
+                         "1A Getiri %","Emir Fiyatı","Birim","Tutar (₺)"]
         col_order = base_cols
         df_opt = df_opt[[c for c in col_order if c in df_opt.columns]]
 
@@ -6830,6 +6846,8 @@ if page=="Ana Sayfa":
             "Kategori": st.column_config.TextColumn("Kategori", width="small"),
             "Ticker": st.column_config.TextColumn("Ticker", width="small"),
             "Optima Skoru": st.column_config.TextColumn("Optima Skoru", width="small", alignment="right"),
+            "Trend-Risk Puanı": st.column_config.TextColumn("Trend-Risk Puanı", width="small", alignment="right"),
+            "3A Getiri %": st.column_config.TextColumn("3A Getiri %", width="small", alignment="right"),
             "Sinyal": st.column_config.TextColumn("Sinyal", width="small"),
             "RSI": st.column_config.TextColumn("RSI", width="small", alignment="right"),
             "1A Getiri %": st.column_config.TextColumn("1A Getiri %", width="small", alignment="right"),

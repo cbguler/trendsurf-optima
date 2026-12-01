@@ -218,7 +218,7 @@ def _col_group():
 # ── Optimizasyon bölümü ───────────────────────────────────────────────────────
 
 def _build_opt_section(df_uni: pd.DataFrame, budget: float,
-                       risk: str, max_assets: int, strateji: str = "kuresel") -> str:
+                       risk: str, max_assets: int, strateji: str = "trend_risk") -> str:
     """Optimizasyon / Izleme Listesi tablosu.
 
     v1.9.7.3: budget=0 senaryosu desteklenir -> "Izleme Listesi" modu
@@ -304,12 +304,13 @@ def _build_opt_section(df_uni: pd.DataFrame, budget: float,
     # v1.8 - Butce dagildi banner'i (Streamlit Ana Sayfa ile ayni davranis)
     # v2.0.7.359: metin ve strateji/aday havuzu satiri artik Ana Sayfa'yla AYNI
     # ortak yardimcilardan (portfoy_optimizasyon.py) uretiliyor.
-    from portfoy_optimizasyon import elenen_notu, havuz_ozeti, trend_notu, STRATEJI_SECENEK
+    from portfoy_optimizasyon import elenen_notu, havuz_ozeti, trend_notu, STRATEJI_SECENEK, havuz_kosulu, yer_ozeti
     banner_html = ""
     if not watchlist_mode:
         _not = elenen_notu(_sonuc)
         _durum = (f"<b>Strateji:</b> {STRATEJI_SECENEK.get(_sonuc.get('strateji'), '')} &nbsp;|&nbsp; "
-                  f"<b>Uygun aday havuzu</b> (skor &ge; 60, pozitif 1A getiri, düşüş trendinde değil): {havuz_ozeti(_sonuc)}")
+                  + (f"<b>Yer dağılımı:</b> {yer_ozeti(_sonuc)} &nbsp;|&nbsp; " if _sonuc.get("yer_sayilari") else "")
+                  + f"<b>Uygun aday havuzu</b> ({havuz_kosulu(_sonuc).replace('≥', '&ge;')}): {havuz_ozeti(_sonuc)}")
         _uyarilar = "".join(f"<b style='color:#b71c1c'>Uyarı:</b> {u}<br>" for u in _sonuc.get("uyarilar", []))
         _trend_not = trend_notu(_sonuc)     # v2.0.7.440
         _icerik = (_uyarilar + (f"<b>Bütçe Dağılımı Notu:</b> {_not}<br>" if _not else "")
@@ -496,7 +497,7 @@ def _build_portfolio_section(portfolio: list, df_uni: pd.DataFrame) -> str:
 
 def build_html(df_uni: pd.DataFrame, portfolio: list,
                budget: float = 0, risk: str = "Orta",
-               max_assets: int = 10, strateji: str = "kuresel") -> str:
+               max_assets: int = 10, strateji: str = "trend_risk") -> str:
 
     now      = _tr_now().strftime("%d.%m.%Y  %H:%M")
     logo_b64 = _logo_b64()
@@ -586,7 +587,7 @@ def _email_sig(sig: str) -> str:
 
 def send_report(df_uni: pd.DataFrame = None, portfolio: list = None,
                 budget: float = 0, risk: str = "Orta", max_assets: int = 10,
-                cfg: dict = None, user_email: str = None, strateji: str = "kuresel"):
+                cfg: dict = None, user_email: str = None, strateji: str = "trend_risk"):
     """E-posta raporu gonder.
 
     Args:

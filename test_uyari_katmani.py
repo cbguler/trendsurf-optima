@@ -147,10 +147,10 @@ def test_optimizer_etiketliyi_onermez():
         d = U.uyari_katmanini_uygula(_df())
     finally:
         _geri(db, orj)
-    s = P.optimize_portfolio(d, 100000, {"BIST": 1.0}, 5)
+    s = P.optimize_portfolio(d, 100000, {"BIST": 1.0}, 5, strateji="kuresel")
     sec = {x["ticker"] for x in s["secilenler"]}
     ok(sec == {"AAA"}, f"yalniz etiketsiz+yeterli gecmisli hisse onerilir (secilen: {sec})")
-    s2 = P.optimize_portfolio(d, 100000, {"BIST": 1.0}, 5, watchlist_mode=True)
+    s2 = P.optimize_portfolio(d, 100000, {"BIST": 1.0}, 5, watchlist_mode=True, strateji="kuresel")
     ok({"AAA", "YENI"} <= {x["ticker"] for x in s2["secilenler"]}, "izleme listesi modunda sinirli veri hissesi kullanici icin listelenir")
 
 

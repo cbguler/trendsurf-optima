@@ -572,9 +572,18 @@ def _init_db_bir_kez():
     # e-posta BU SÜTUNU okuyacak, tek kaynak.
     try:
         c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS "
-                  "portfoy_dagilim_stratejisi TEXT NOT NULL DEFAULT 'kuresel'")
+                  "portfoy_dagilim_stratejisi TEXT NOT NULL DEFAULT 'trend_risk'")
     except Exception as e:
         print(f"[db] users portfoy_dagilim_stratejisi migration hatasi: {e}", file=sys.stderr)
+    # v2.0.7.445 (Bahri, 1 Aralik 2026 - "en verimli en karli yontemi sisteme uygulamak istiyorum"): Trend-Risk
+    # varsayilan. Sutun eskiden DEFAULT 'kuresel' oldugu icin 'kuresel' kaydi "secilmis" ile "varsayilan"i ayirt
+    # etmez; bu yuzden BIR KEZ tum 'kuresel' kayitlari 'trend_risk'e gecirilir (isaret: uygulama_anahtar
+    # 'goc_v2_0_7_445_trend_risk'). Sonradan 'kuresel'i elle secen kullanicinin tercihi bir daha degismez.
+    # 'kategori_guvenceli' secmis olanlara dokunulmaz.
+    try:
+        c.execute("ALTER TABLE users ALTER COLUMN portfoy_dagilim_stratejisi SET DEFAULT 'trend_risk'")
+    except Exception as e:
+        print(f"[db] users strateji varsayilani hatasi: {e}", file=sys.stderr)
 
     # v2.0.7.355 (3 Ekim 2026, Bahri'nin bulgusu - e-posta 20.000 TL/Orta/10
     # (ortam değişkeni varsayılanları) kullanırken, uygulama 25.000 TL/Orta/10
@@ -1102,6 +1111,19 @@ def _init_db_bir_kez():
         deger     TEXT NOT NULL,
         olusturma TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )""")
+
+    # v2.0.7.445: Trend-Risk'e TEK SEFERLIK gecis (gerekce users sutunu notunda; isaret bu tabloda tutulur)
+    try:
+        _goc = c.execute("SELECT deger FROM uygulama_anahtar WHERE ad=?",
+                         ("goc_v2_0_7_445_trend_risk",)).fetchone()
+        if not _goc:
+            c.execute("UPDATE users SET portfoy_dagilim_stratejisi='trend_risk' "
+                      "WHERE portfoy_dagilim_stratejisi='kuresel'")
+            c.execute("INSERT INTO uygulama_anahtar (ad, deger) VALUES (?, ?) ON CONFLICT DO NOTHING",
+                      ("goc_v2_0_7_445_trend_risk", "tamam"))
+            print("[db] v2.0.7.445: 'kuresel' strateji kayitlari bir kez 'trend_risk'e gecirildi")
+    except Exception as e:
+        print(f"[db] v2.0.7.445 strateji gecisi atlandi: {e}", file=sys.stderr)
 
     # v2.0.7.407 (11 Ekim 2026, Bahri'nin talebi): Getiri Kiyaslamasi'ndaki Mevduat/Tahvil/Repo oranlarinin GUNLUK
     # arsivi (faiz_arsiv.py yazar, app.py okur). Kamuya acik piyasa verisi, kullanici verisi degil.
@@ -2447,6 +2469,10 @@ def tefas_fiyat_gecmisi_oku(ticker: str, gun: int = 1825) -> list:
         return []
 
 
+# v2.0.7.445 (Bahri, 1 Aralik 2026): Trend-Risk varsayilan strateji (portfoy_optimizasyon.STRATEJILER ile ayni kodlar)
+_STRATEJI_KODLARI = ("trend_risk", "kuresel", "kategori_guvenceli")
+
+
 def get_portfoy_stratejisi(user_id: int) -> str:
     """v2.0.7.353: kullanıcının Bütçe Optimizasyonu için seçtiği
     dağılım stratejisi ('kuresel' | 'kategori_guvenceli') - hem
@@ -2458,16 +2484,16 @@ def get_portfoy_stratejisi(user_id: int) -> str:
             "SELECT portfoy_dagilim_stratejisi FROM users WHERE id=?", (user_id,)
         ).fetchone()
         conn.close()
-        if row and row[0] in ("kuresel", "kategori_guvenceli"):
+        if row and row[0] in _STRATEJI_KODLARI:
             return row[0]
-        return "kuresel"
+        return "trend_risk"
     except Exception as e:
         print(f"[db] get_portfoy_stratejisi hata: {e}", file=sys.stderr)
-        return "kuresel"
+        return "trend_risk"
 
 
 def set_portfoy_stratejisi(user_id: int, strateji: str) -> bool:
-    if strateji not in ("kuresel", "kategori_guvenceli"):
+    if strateji not in _STRATEJI_KODLARI:
         return False
     try:
         conn = get_conn()
@@ -2486,7 +2512,7 @@ def get_portfoy_ayarlari(user_id: int) -> dict:
     """v2.0.7.355: kullanıcının kaydettiği bütçe/risk/max varlık/strateji -
     Ana Sayfa VE zamanlanmış e-posta scripti AYNI DEĞERLERİ okur."""
     _varsayilan = {"butce": 20000.0, "risk": "Orta", "max_varlik": 10,
-                   "strateji": "kuresel"}
+                   "strateji": "trend_risk"}
     try:
         conn = get_conn()
         row = conn.execute(
@@ -2500,7 +2526,7 @@ def get_portfoy_ayarlari(user_id: int) -> dict:
             "butce": float(row[0]) if row[0] else _varsayilan["butce"],
             "risk": row[1] if row[1] in ("Çok Düşük","Düşük","Orta","Yüksek","Çok Yüksek") else _varsayilan["risk"],
             "max_varlik": int(row[2]) if row[2] else _varsayilan["max_varlik"],
-            "strateji": row[3] if row[3] in ("kuresel", "kategori_guvenceli") else _varsayilan["strateji"],
+            "strateji": row[3] if row[3] in _STRATEJI_KODLARI else _varsayilan["strateji"],
         }
     except Exception as e:
         print(f"[db] get_portfoy_ayarlari hata: {e}", file=sys.stderr)
@@ -2518,7 +2544,7 @@ def get_portfoy_ayarlari_by_email(email: str) -> dict:
             return get_portfoy_ayarlari(row[0])
     except Exception as e:
         print(f"[db] get_portfoy_ayarlari_by_email hata: {e}", file=sys.stderr)
-    return {"butce": 20000.0, "risk": "Orta", "max_varlik": 10, "strateji": "kuresel"}
+    return {"butce": 20000.0, "risk": "Orta", "max_varlik": 10, "strateji": "trend_risk"}
 
 
 def set_portfoy_ayarlari(user_id: int, butce: float = None, risk: str = None,
