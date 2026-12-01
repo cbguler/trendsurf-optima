@@ -267,6 +267,23 @@ karşılamıyorsa, sistem bunu açıkça bir bilgi notuyla belirtir.</p></td>
 </tbody>
 </table>
 
+### Hangi Varlıklar Öneri Tablosuna Alınmaz?
+
+Skoru 60 ve üzeri, 1 aylık getirisi pozitif olsa bile şu varlıklar öneri
+tablosuna alınmaz (tablonun üstündeki gri notta kaç varlığın hangi
+nedenle dışarıda kaldığı yazar):
+
+- **SAT sinyalindeki varlık:** fiyatı 20 günlük ortalamanın %2'den fazla
+  altında olan varlık (v2.0.7.444).
+- **Düşüş trendindeki varlık:** fiyatı 60 günlük ortalamanın altında
+  **ve** 3 aylık getirisi kendi grubunun ortanca getirisinden kötü olan
+  varlık. Grup, varlığın kategorisidir; fonlarda fon türüdür (örneğin
+  hisse senedi fonları kendi aralarında karşılaştırılır). Böylece bütün
+  piyasanın düştüğü dönemlerde her şey elenmez; yalnızca kendi grubuna
+  göre geride kalanlar elenir (v2.0.7.440).
+- Tedbirli, KAP uyarılı, işlem görmeyen ve sınırlı geçmiş verili
+  varlıklar (önceki sürümlerden).
+
 ## 3.4 Tahmini Yıllık Pasif Gelir
 
 Tablonun üstünde, önerilen portföyün ürettiği tahmini pasif geliri
@@ -306,7 +323,16 @@ unutmayın. Yatırım tavsiyesi değildir.</p></td>
 - Momentum / Getiri — %35 ağırlık. Son aylık ve haftalık getiri
   trendleri.
 
-- Volatilite — %15 ağırlık. Aşırı oynaklık puanı düşürür.
+- Volatilite — %15 ağırlık. Aşırı oynaklık puanı düşürür. Hisseler ve
+  fonlar aynı ölçüyle değerlendirilmez: her varlığın oynaklığı **kendi
+  grubu içinde** sıralanır (fonlarda kendi fon türü içinde). Grubunun en
+  az oynak %25'i 15 puan, sonraki %25'i 10, sonraki %25'i 5, en oynak
+  %25'i 0 puan alır (v2.0.7.441).
+
+- Fon para akışı — yalnız TEFAS fonları için. Son 20 işlem gününde fonun
+  pay sayısı %2'den fazla arttıysa (net para girişi) skora +5, %2'den
+  fazla azaldıysa (net para çıkışı) -5 puan eklenir; arası etkisizdir
+  (v2.0.7.442).
 
 - Temel Analiz — %25 ağırlık. P/E, beta, temettü verimi (BIST için KAP
   verisi).
@@ -371,6 +397,19 @@ alınması gerektiğini" anlamak için kullanılır:
 - Fiyat yükselirken hacmin azalması: yükselişin gücünü kaybediyor
   olabileceğine dair erken bir uyarı sayılabilir.
 
+### Fon Grafiklerindeki Net Para Akışı Çubukları
+
+TEFAS fonlarında borsadaki gibi bir işlem hacmi yoktur. Bunun yerine fon
+grafiklerinin alt panelinde **günlük net para akışı** gösterilir: fonun
+pay sayısındaki günlük değişim × fon fiyatı. Sıfırın üstündeki çubuklar o
+gün fona giren parayı, altındakiler fondan çıkan parayı gösterir. Çubuğun
+üzerine gelince TL tutarı ve yatırımcı sayısı görünür. Bu veri son
+yaklaşık 3 ay için TEFAS'tan alınır (v2.0.7.442).
+
+Hisse ve kriptolardaki hacim çubuklarıyla aynı bilgi değildir: hacim her
+zaman pozitiftir ve ne kadar işlem yapıldığını gösterir; para akışı ise
+giriş (artı) ya da çıkış (eksi) yönünü gösterir.
+
 ### Skor Bileşimi
 
 Bu bölümde, o varlığın Optima Skoru'nun hangi alt bileşenlerden (RSI
@@ -426,10 +465,10 @@ sıfır).</p></td>
 |--------------|---------------------------------------|
 | Ticker       | Varlık sembolü                        |
 | Kategori     | BIST / TEFAS / Döviz / Maden / Kripto |
-| Adet         | Sahip olduğunuz miktar                |
+| Adet         | Sahip olduğunuz miktar. En az 2, en çok 8 ondalık gösterilir; 0,0024 BTC gibi küçük miktarlar tam görünür (v2.0.7.443) |
 | Birim        | Lot / Gram / Adet                     |
-| Alış Fiyatı  | Birim başına alış maliyetiniz         |
-| Güncel Fiyat | Canlı veriden anlık fiyat             |
+| Alış Fiyatı  | Birim başına alış maliyetiniz. Ondalık sayısı fiyatın büyüklüğüne göre değişir: 1.000 ve üstü 2, 10-1.000 arası 4, 10'un altı 6 ondalık |
+| Güncel Fiyat | Canlı veriden anlık fiyat (Alış Fiyatı ile aynı ondalık kuralı) |
 | Toplam Değer | Adet × Güncel Fiyat                   |
 | K/Z (TL)     | Toplam Değer − (Adet × Alış)          |
 | K/Z %        | (Güncel − Alış) / Alış × 100          |
