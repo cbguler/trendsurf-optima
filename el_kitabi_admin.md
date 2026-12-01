@@ -53,6 +53,8 @@ olarak çalıştırılmazlar, silinmeleri güvenlidir.</p></td>
 ## 1.2 Veri Dosyaları
 
 - optimized_universe.csv — Worker çıktısı, tüm varlıklar (~2.157 satır)
+  Son eklenen kolonlar: `SMA60_Alti`, `Ret3M`, `Hacim_Dusuyor` (v440),
+  fon akışı kolonları (v442), `MA20_Oran` (v444, tek SAT sinyali).
 
 - upcoming_ipo_cache/upcoming_ipo.json — Yaklaşan halka arz listesi
   önbelleği (12 saat TTL)
@@ -588,6 +590,47 @@ Eğer worker.py'nin yerel çıktısını manuel push etmek gerekirse:
 - git commit -m "veri guncelleme" && git push origin main
 
 # 8. Versiyon Geçmişi (Özet)
+
+### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.444) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
+
+Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
+
+- **v2.0.7.440 — Düşüş trendi kuralı:** fiyatı 60 günlük ortalamanın
+  altında ve 3 aylık getirisi kendi grubunun (kategori; TEFAS'ta fon
+  türü, en az 5 üye) ortancasından kötü olan varlık optimizasyon
+  tablosuna alınmaz. Göstergeler CSV'de: `SMA60_Alti`, `Ret3M`,
+  `Hacim_Dusuyor` (yalnız kayıt).
+- **v2.0.7.441 — Kategori içi volatilite:** volatilite puanı sabit
+  bantlar yerine grubun çeyreklerine göre (15/10/5/0). Eşikler
+  CSV'den `scoring.vol_esikleri` ile okunur; worker son geçişte skorları
+  bu eşiklerle yeniden yazar.
+- **v2.0.7.442 — Fon para akışı:** TEFAS pay sayısının 20 günlük
+  değişimi; giriş +5, çıkış -5, ±%2 nötr. CSV kolonları
+  `Pay_Degisim_20G`, `Net_Akis_20G`, `Yatirimci_Degisim_20G`,
+  `Fon_Akis`; TEFAS `Optima_Skor` artık CSV'ye yazılıyor. Fon
+  grafiklerinde net para akışı paneli (pytefas, son ~3 ay).
+- **v2.0.7.443 — Portföyüm sayı biçimi:** `bicim.py` (miktar 2-8
+  ondalık; fiyat büyüklüğe göre 2/4/6 ondalık), Alış/Güncel sütunları
+  92 piksel.
+- **v2.0.7.444 — Tek SAT sinyali:** fiyat < 0,98 × 20 günlük ortalama
+  ise SAT (skordan önce, tedbir etiketinden sonra); KADEMELİ SAT ve
+  NET SAT kaldırıldı. CSV kolonu `MA20_Oran` (worker
+  `TREND_KOLONLARI`, TEFAS'ta `tefas_client`). SAT olan varlık
+  optimizasyon havuzuna alınmaz (`sat_elenen`).
+- **Geri testler (Rapor 1 ve 2, Docs):** üç dönem (Ocak–Haziran 2025,
+  Ocak–Haziran 2026, Haziran–Ağustos 2026), 30.000 TL, her işlem günü
+  karar. Seçilen yöntem: Orta risk + Trend-Risk (fiyat 60 günlük
+  ortalamanın üstünde ve 3 aylık getiri pozitif; kategori içinde 3
+  aylık getiri / volatilite sıralaması) + 20 günlük ortalamanın %2 altı
+  SAT. Sonuç: +%60,51 / +%61,58 / +%29,40 (ENAG %29,71 / %25,96 /
+  %7,42), en kötü düşüş -%14. Bugünkü skor yöntemi aynı dönemlerde
+  +%0,19 (tek seferlik XCN kazancı hariç) / +%38,65 / +%18,10. Dış
+  etken (VIX/Brent) alım filtresi getiriyi artırmadı; yalnız bilgi
+  olarak gösterilecek.
+- **Sıradaki:** v2.0.7.445 Trend-Risk'in bütçe optimizasyonunda
+  varsayılan yöntem olması (BIST 4 / TEFAS 3 / maden 1 / döviz 1 /
+  kripto 1, stabil coin ve altın tokenleri hariç, kategori bütçesi
+  zorunlu).
 
 ### Ağustos–Eylül 2026 (v2.0.7.100 – v2.0.7.292) — Beklenti Modu, Kaynak Çeşitlendirme, İnteraktif Grafikler
 
