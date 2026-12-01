@@ -4848,9 +4848,12 @@ def _piyasa_tedbir_govdesi():
     except Exception:
         _tarih = str(t.get("kaynak_tarihi") or "")
     renk = "#166534" if kaldirma else "#b91c1c"
+    # v2.0.7.450: kapali fon acilisi TEFAS islem verisinden de tespit edilir (fon_acilis.py)
+    _tefas_kaynak = str(t.get("kaynak_turu") or "") == "TEFAS_AKIS"
+    _kaynak_baslik = ("TEFAS işlem verisi" if _tefas_kaynak else f"SPK Bülteni {t.get('kaynak_referans','')}")
     st.markdown(
         f"<div style='border-left:5px solid {renk};background:#f8fafc;padding:10px 14px;border-radius:6px;'>"
-        f"<div style='font-size:13.5px;color:#1f2937;'>SPK Bülteni {t.get('kaynak_referans','')} &nbsp;·&nbsp; {_tarih}</div>"
+        f"<div style='font-size:13.5px;color:#1f2937;'>{_kaynak_baslik} &nbsp;·&nbsp; {_tarih}</div>"
         f"<div style='font-size:17px;font-weight:700;color:{renk};margin-top:2px;'>{TEDBIR_ETIKET.get(tedbir, tedbir)}</div>"
         f"<div style='font-size:15px;margin-top:4px;'><b>{t.get('deger','')}</b></div></div>",
         unsafe_allow_html=True)
@@ -4889,7 +4892,7 @@ def _piyasa_tedbir_govdesi():
                if _ayrac else "")
             + "</div>", unsafe_allow_html=True)
     if t.get("kaynak_url"):
-        st.link_button("Bülteni PDF olarak aç", str(t["kaynak_url"]))
+        st.link_button("Fonun TEFAS sayfasını aç" if _tefas_kaynak else "Bülteni PDF olarak aç", str(t["kaynak_url"]))
 
     c1, c2 = st.columns(2)
     _kid = _cur_user["id"] if _cur_user else None

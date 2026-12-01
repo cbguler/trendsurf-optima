@@ -157,6 +157,21 @@ def main():
 
     df_yeni.to_csv(CSV_PATH, index=False)
 
+    # v2.0.7.450 (Bahri'nin karari): ISLEME KAPALI fonlarin yeniden acilisi SPK bulteninde yayimlanmaz (portfoy
+    # sirketi karar verir). TEFAS'ta pay/yatirimci sayisi yeniden hareketlenen kapali fonlar icin Admin onay
+    # kuyruguna "kaldirma" onerisi yazilir (fon_acilis.py). Hata olsa bile CSV guncellemesi ETKILENMEZ.
+    try:
+        import db as _db_acilis
+        from fon_acilis import acilis_adaylari, kuyruga_yaz
+        _aktif = _db_acilis.get_aktif_piyasa_tedbirleri()
+        _adaylar = acilis_adaylari(df_yeni, _aktif, _db_acilis.piyasa_tedbir_tespit_durumlari)
+        _n = kuyruga_yaz(_adaylar, _db_acilis, log=lambda m: print(f"[tefas-aksam] {m}"))
+        print(f"[tefas-aksam] Kapali fon acilis tespiti: {len(_aktif)} aktif kural, {len(_adaylar)} oneri, "
+              f"{_n} kuyruga yazildi.")
+    except Exception as _ac_err:
+        print(f"[tefas-aksam] Kapali fon acilis tespiti atlandi (CSV guncellemesi ETKILENMEDI): "
+              f"{type(_ac_err).__name__}: {_ac_err}")
+
     print(f"[tefas-aksam] TAMAM: {onceki_tefas_sayisi} -> {yeni_tefas_sayisi} TEFAS "
           f"satiri ({yeni_fiyatli} fiyatli). Toplam satir: {len(df_yeni)}")
 

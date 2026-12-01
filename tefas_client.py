@@ -777,6 +777,9 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
     df_t[GENC_FON_KOLONU] = None             # v2.0.7.392: arsiv yeterliyse asagida True/False olur, aksi halde BOS (bilinmiyor)
     df_t["SMA60_Alti"] = None                # v2.0.7.440: dusus trendi kurali (60+ NAV gunu varsa True/False, aksi halde BOS)
     df_t["MA20_Oran"] = None                 # v2.0.7.444: tek SAT sinyali (son NAV / son 20 NAV ortalamasi; 20 gunden az veri -> BOS)
+    from fon_acilis import HAREKET_GUN_KOLONU, HAREKET_ARTIS_KOLONU, hareket_ozeti as _hareket_ozeti
+    df_t[HAREKET_GUN_KOLONU] = None          # v2.0.7.450: kapali fonun yeniden acilis tespiti (fon_acilis.py)
+    df_t[HAREKET_ARTIS_KOLONU] = None
     for _ak in FON_AKIS_KOLONLARI:            # v2.0.7.442: fon para akisi (pay sayisi degisimi), her turda yeniden
         df_t[_ak] = None
 
@@ -798,7 +801,7 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
             log(f"[getiri] ({kind}) beklenen sutunlar yok: {df_bulk.columns.tolist()}")
             continue
         # v2.0.7.442: pay sayisi + yatirimci sayisi -> son 20 islem gunu para akisi (sutunlar yoksa atlanir)
-        akis = {}
+        akis, hareket = {}, {}
         try:
             _pk, _yk = kol.get("shares_outstanding"), kol.get("investor_count")
             if _pk:
@@ -810,6 +813,9 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
                     _oz = _fao(_g["tarih"], _g["pay"], _g["fiyat"], _g["yat"] if "yat" in _g.columns else None)
                     if _oz:
                         akis[_tk] = _oz
+                    _ho = _hareket_ozeti(_g["tarih"], _g["pay"], _g["yat"] if "yat" in _g.columns else None)
+                    if _ho:
+                        hareket[_tk] = _ho      # v2.0.7.450
             else:
                 log(f"[akis] ({kind}) pay sayisi sutunu yok - para akisi hesaplanmadi.")
         except Exception as _ae:
@@ -850,6 +856,8 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
         df_t.loc[m, GETIRI_TARIHI_KOLONU] = tk.map(tarih)
         df_t.loc[m, "SMA60_Alti"] = tk.map(sma)   # v2.0.7.440 (map: bilinmeyen fon NaN -> kural uygulanmaz)
         df_t.loc[m, "MA20_Oran"] = tk.map(m20)    # v2.0.7.444 (bilinmeyen fon NaN -> SAT verilmez)
+        df_t.loc[m, HAREKET_GUN_KOLONU] = tk.map(lambda x: (hareket.get(x) or {}).get("gun"))      # v2.0.7.450
+        df_t.loc[m, HAREKET_ARTIS_KOLONU] = tk.map(lambda x: (hareket.get(x) or {}).get("artis"))
         for _ak in FON_AKIS_KOLONLARI:            # v2.0.7.442
             df_t.loc[m, _ak] = tk.map(lambda x, _k=_ak: (akis.get(x) or {}).get(_k))
         if akis:
