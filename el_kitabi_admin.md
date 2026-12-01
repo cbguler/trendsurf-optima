@@ -639,6 +639,12 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   `kategori_guvenceli` seçenlere dokunmaz. Madenlerin kendi TL arşivi
   10 Ekim 2026'da başladığı için 60 gün / 90 gün dolana kadar maden yeri
   para piyasası fonuna gider.
+- **v2.0.7.446 — Portföy birimi elle giriş:** `bicim.py`
+  (`BIRIMLER`, `ELLE_GIR`, `birim_temizle`, `birim_secenekleri`,
+  `doviz_birimi`); app.py `_birim_sec` hem ekleme hem düzeltme formunda.
+  Kayıtlı birim listede yoksa korunur (eskiden düzeltme formu "Adet"e
+  çeviriyordu); döviz varsayılanı kurun para birimi. Veritabanı
+  değişikliği yok (`portfolio.unit_type` serbest metin).
 
 ### Ağustos–Eylül 2026 (v2.0.7.100 – v2.0.7.292) — Beklenti Modu, Kaynak Çeşitlendirme, İnteraktif Grafikler
 

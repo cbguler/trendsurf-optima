@@ -7485,8 +7485,26 @@ elif page=="Portföyüm":
         # katilma payi denir). Onceden "Adet" varsayilandi - yanlisti.
         if k == "TEFAS":
             return "Pay"
-        # KRIPTO, DOVIZ ve digerleri -> Adet
+        # v2.0.7.446: doviz kurunun birimi kendi para birimi (USDTRY -> USD)
+        if k == "DOVIZ":
+            from bicim import doviz_birimi as _doviz_birimi
+            return _doviz_birimi(t) or "Adet"
+        # KRIPTO ve digerleri -> Adet
         return "Adet"
+
+    def _birim_sec(etiket: str, varsayilan: str, key: str) -> str:
+        """v2.0.7.446: birim listeden secilir; listede yoksa 'Elle gir...' ile yazilir (en fazla 12 karakter).
+        Kayitli/varsayilan birim listede yoksa basa eklenir (duzeltme formu onu 'Adet'e cevirmesin)."""
+        from bicim import birim_secenekleri, birim_temizle, ELLE_GIR
+        _ops = birim_secenekleri(varsayilan)
+        _v = birim_temizle(varsayilan)
+        _idx = _ops.index(_v) if _v in _ops else 0
+        _sec = st.selectbox(etiket, _ops, index=_idx, key=key)
+        if _sec == ELLE_GIR:
+            _yaz = birim_temizle(st.text_input("Birim adı", key=f"{key}_elle", max_chars=12,
+                                               placeholder="Örn: USD"))
+            return _yaz or "Adet"
+        return _sec
 
     # ── Yeni Pozisyon Ekle ──────────────────────────────────────
     with st.expander("Yeni Pozisyon Ekle", expanded=not portfolio):
@@ -7524,12 +7542,8 @@ elif page=="Portföyüm":
                     # Default kategoriye gore (BIST->Lot, MADEN gram->Gram, vs).
                     # Key ticker'a baglandigi icin yeni varlik secildikce dropdown
                     # uygun default'a doner. Kullanici manuel de degistirebilir.
-                    _unit_opts = ["Adet","Pay","Gram","Lot","Ons","Varil","Ton","kg","m²","Diğer"]
-                    _def_unit  = _default_unit_for(pt, pt_cat)
-                    _def_idx   = _unit_opts.index(_def_unit) if _def_unit in _unit_opts else 0
-                    unit_type = st.selectbox("Birim Türü", _unit_opts,
-                                              index=_def_idx,
-                                              key=f"pf_unit_{pt}")
+                    # v2.0.7.446: listede olmayan birim "Elle gir..." ile yazilir
+                    unit_type = _birim_sec("Birim Türü", _default_unit_for(pt, pt_cat), key=f"pf_unit_{pt}")
                 with f_c4:
                     _ph = fmt_tr(auto_price,4) if auto_price>0 else "Örn: 6.277,08"
                     pm_str = st.text_input("Alış Fiyatı (birim, TL)", value="",
@@ -7879,13 +7893,9 @@ elif page=="Portföyüm":
                         "Alış Tarihi", value=_duz_tarih_def,
                         key="pf_duzelt_tarih", format="DD.MM.YYYY")
                 with dz4:
-                    _duz_unit_opts = ["Adet","Pay","Gram","Lot","Ons","Varil","Ton","kg","m²","Diğer"]
-                    _duz_unit_def = _row_data.get("Birim", "Adet") or "Adet"
-                    _duz_unit_idx = (_duz_unit_opts.index(_duz_unit_def)
-                                     if _duz_unit_def in _duz_unit_opts else 0)
-                    _duz_unit = st.selectbox(
-                        "Birim Türü", _duz_unit_opts, index=_duz_unit_idx,
-                        key="pf_duzelt_birim")
+                    # v2.0.7.446: kayitli birim (orn. USD) listede yoksa korunur; "Elle gir..." ile degistirilebilir
+                    _duz_unit = _birim_sec("Birim Türü", _row_data.get("Birim", "Adet") or "Adet",
+                                           key="pf_duzelt_birim")
 
                 dzb1, dzb2 = st.columns([1, 1])
                 if dzb1.button("Düzeltmeyi Kaydet", type="primary", key="pf_duzelt_kaydet"):
