@@ -20,6 +20,16 @@ varlık seçimi/lot/sıra bakımından farklı çıkıyordu):
        a) "kuresel"            -> tüm havuzdan en yüksek skorlu max_assets varlık
        b) "kategori_guvenceli" -> uygun adayı olan HER kategoriye garantili slot,
                                   kalan slotlar en yüksek skorlulara
+
+v2.0.7.445 (1 Aralik 2026, Bahri'nin karari - "en verimli en karli yontemi sisteme uygulamak istiyorum"):
+  c) "trend_risk" (VARSAYILAN) -> geri testlerde (Oca-Haz 2025, Oca-Haz 2026, Haz-Agu 2026) en tutarli sonucu
+     veren yontem. Uygunluk: fiyat 60 gunluk ortalamanin ustunde VE 3 aylik getiri pozitif (SAT olmayan; kripto
+     diliminde stabil coin ve altin tokenleri haric). Kategori icinde 3 aylik getiri / volatilite (risk basina
+     getiri) sirasi. Yer sayisi = max_assets x risk agirligi (en buyuk artik yontemi; Orta 10'da BIST 4, TEFAS 3,
+     maden 1, doviz 1, kripto 1). Her varliga esit butce (butce / max_assets). Dolmayan yer en iyi para piyasasi
+     fonuna. Optima skoru tabloda ve sinyalde kalir; secim Trend-Risk sirasiyla yapilir.
+  Ayni surumde "kuresel" stratejisinde de kategori yer sayisi risk agirligini izler (Bahri: kategori butcesi
+  zorunlu); onceden tum havuzdan en yuksek skorlu N varlik secildigi icin sepet neredeyse tamamen fon oluyordu.
 """
 import time
 import pandas as pd
@@ -28,25 +38,33 @@ from scoring import optima_score as _optima_score_fn
 from scoring import dusus_trendinde_mi as _dusus_trendinde_mi
 from scoring import akis_degeri as _akis_degeri
 from scoring import sat_mi as _sat_mi   # v2.0.7.444: tek SAT sinyali
+from scoring import _bool_veya_none as _bool_veya_none
 
-STRATEJILER = ("kuresel", "kategori_guvenceli")
+STRATEJILER = ("trend_risk", "kuresel", "kategori_guvenceli")
+VARSAYILAN_STRATEJI = "trend_risk"   # v2.0.7.445
 
 # Kullanıcıya gösterilen ad/açıklamalar TEK yerde (uygulama + e-posta aynı metni kullanır)
 # v2.0.7.404 (Bahri'nin talebi): seçenek adları "Optimal Dağılım" ve "Kategorik Dağılım" oldu
 # (önceki adlar PROJE_NOTLARI'nda). Kayıtlı tercih ETİKETLE değil kodla
 # ('kuresel' | 'kategori_guvenceli') saklandığı için kullanıcı ayarları etkilenmez.
 STRATEJI_ETIKET = {
+    "trend_risk": "Trend-Risk",
     "kuresel": "Optimal Dağılım",
     "kategori_guvenceli": "Kategorik Dağılım",
 }
 STRATEJI_SECENEK = {
+    "trend_risk": "Trend-Risk",
     "kuresel": "Optimal Dağılım",
     "kategori_guvenceli": "Kategorik Dağılım",
 }
 STRATEJI_ACIKLAMA = {
-    "kuresel": ("Tüm kategoriler birlikte yarışır ve en yüksek Optima skorlu "
-                "varlıklar seçilir. O an skorları daha düşük kalan bir kategori "
-                "(örneğin BIST) sepete hiç girmeyebilir."),
+    "trend_risk": ("Fiyatı 60 günlük ortalamanın üstünde ve 3 aylık getirisi pozitif olan varlıklar, kendi "
+                   "kategorisinde alınan risk başına getiriye (3 aylık getiri / volatilite) göre sıralanır. "
+                   "Kategori payları risk profilinizi izler, her varlığa eşit bütçe ayrılır; uygun aday "
+                   "çıkmayan yer para piyasası fonuna gider. Geri testlerde en tutarlı sonucu veren yöntemdir."),
+    "kuresel": ("Her kategoriye risk profilinizdeki payı kadar yer ayrılır; o kategoride "
+                "en yüksek Optima skorlu varlıklar seçilir. Bir kategoride yeterli aday "
+                "yoksa kalan yer diğer kategorilerin en yüksek skorlularına geçer."),
     "kategori_guvenceli": ("Uygun adayı olan her kategoriden (TEFAS, BIST, Döviz, "
                            "Değerli Maden, Kripto) en yüksek skorlu varlıklar "
                            "seçilir; sepet kategoriler arasında dengelenir."),
@@ -145,7 +163,7 @@ def _fiyat(row) -> float:
     return p if p > 0 else 1.0
 
 
-def _slotlari_belirle(cat_pools: dict, max_assets: int, strateji: str) -> dict:
+def _slotlari_belirle(cat_pools: dict, max_assets: int, strateji: str, risk_weights: dict = None) -> dict:
     """Her kategoriye kaç varlık düşeceğini döndürür (strateji farkı SADECE burada)."""
     slots = {c: 0 for c in cat_pools}
     if strateji == "kategori_guvenceli":
@@ -171,7 +189,22 @@ def _slotlari_belirle(cat_pools: dict, max_assets: int, strateji: str) -> dict:
                     slots[r["_Kategori"]] += 1
         return slots
 
-    # "kuresel": saf küresel en iyi N
+    # "kuresel" - v2.0.7.445 (Bahri: kategori butcesi zorunlu): once her kategoriye risk agirligi kadar yer
+    # (yer_sayilari; havuzdaki aday sayisiyla sinirli), dolmayan yerler kalan adaylarin en yuksek skorlularina.
+    # Agirlik verilmezse (eski cagri) saf kuresel en iyi N.
+    if risk_weights:
+        hedef = yer_sayilari({c: risk_weights.get(c, 0) for c in cat_pools}, max_assets)
+        for c in cat_pools:
+            slots[c] = min(hedef.get(c, 0), len(cat_pools[c]))
+        kalan = max_assets - sum(slots.values())
+        if kalan > 0:
+            artan = pd.concat([cat_pools[c].iloc[slots[c]:].assign(_Kategori=c) for c in cat_pools],
+                              ignore_index=True)
+            if not artan.empty:
+                artan = artan.sort_values(["_skor", "Ticker"], ascending=[False, True], kind="mergesort")
+                for _, r in artan.head(kalan).iterrows():
+                    slots[r["_Kategori"]] += 1
+        return slots
     tum = pd.concat([df.assign(_Kategori=c) for c, df in cat_pools.items()], ignore_index=True)
     tum = tum.sort_values(["_skor", "Ticker"], ascending=[False, True], kind="mergesort")
     for c, grp in tum.head(max_assets).groupby("_Kategori"):
@@ -179,49 +212,233 @@ def _slotlari_belirle(cat_pools: dict, max_assets: int, strateji: str) -> dict:
     return slots
 
 
+def _on_suz(df_uni: pd.DataFrame, cat: str, sonuc: dict, watchlist_mode: bool) -> pd.DataFrame:
+    """Iki strateji ailesinin ortak on suzgeci (v2.0.7.445'te optimize_portfolio'dan ayrildi, davranis ayni):
+    fiyat/TEFAS tazeligi, sinirli veri, tedbir/KAP etiketi."""
+    if cat == "TEFAS":
+        df_c = df_uni[(df_uni["Kategori"] == cat) & (df_uni["Ret1M"] != 0)].copy()
+        df_c, _uyari = _tefas_tazelik_suz(df_c)
+        if _uyari:
+            sonuc["uyarilar"].append(_uyari)
+        # v2.0.7.392: genc fon (~1 yildan kisa gecmis) icin AL sinyali uretilmedigi icin otomatik portfoy onerisine alinmaz
+        # (izleme listesi modunda kullanicinin secimi korunur).
+        if not watchlist_mode and "Veri_Sinirli" in df_c.columns:
+            df_c = df_c[~df_c["Veri_Sinirli"].fillna(False).astype(bool)]
+    else:
+        df_c = df_uni[(df_uni["Kategori"] == cat) & (df_uni["Son_Fiyat"] > 0)].copy()
+        # v2.0.7.378: 260 islem gunu altindaki (SINIRLI VERI) hisse icin AL sinyali uretilmedigi
+        # icin otomatik portfoy onerisine de ALINMAZ (izleme listesi modunda kullanicinin secimi korunur).
+        if not watchlist_mode and "Veri_Sinirli" in df_c.columns:
+            df_c = df_c[~df_c["Veri_Sinirli"].fillna(False).astype(bool)]
+    # v2.0.7.380: tedbir/KAP etiketi tasiyan varlik (KAP DIKKAT skoru yariya iner ama 60 ustunde kalabilir)
+    # AL gibi onerilmez (TUM kategoriler); izleme listesi modunda kullanicinin secimi etiketiyle gosterilir.
+    if not watchlist_mode and "Piyasa_Tedbiri" in df_c.columns:
+        df_c = df_c[df_c["Piyasa_Tedbiri"].fillna("").astype(str) == ""]
+    return df_c
+
+
+def _sat_suz(df_c: pd.DataFrame, cat: str, sonuc: dict, watchlist_mode: bool) -> pd.DataFrame:
+    """v2.0.7.444: SAT sinyalindeki varlik (fiyat < 0,98 x MA20) alinmaz; oran yoksa kural uygulanmaz."""
+    if not watchlist_mode and not df_c.empty and "MA20_Oran" in df_c.columns:
+        _sm = df_c["MA20_Oran"].map(_sat_mi).astype(bool)
+        if _sm.any():
+            sonuc["sat_elenen"][cat] = sonuc["sat_elenen"].get(cat, 0) + int(_sm.sum())
+            df_c = df_c[~_sm]
+    return df_c
+
+
+def yer_sayilari(risk_weights: dict, max_assets: int) -> dict:
+    """v2.0.7.445: kategori yer sayisi = max_assets x agirlik, en buyuk artik yontemiyle tam sayiya yuvarlanir
+    (esit artikta agirligi buyuk olan, sonra adi). Orta 10 varlik: BIST 4, TEFAS 3, MADEN 1, DOVIZ 1, KRIPTO 1."""
+    w = {c: float(v) for c, v in (risk_weights or {}).items() if v and float(v) > 0}
+    toplam = sum(w.values())
+    if toplam <= 0 or max_assets <= 0:
+        return {c: 0 for c in w}
+    ham = {c: max_assets * v / toplam for c, v in w.items()}
+    yer = {c: int(h) for c, h in ham.items()}
+    kalan = max_assets - sum(yer.values())
+    for c in sorted(w, key=lambda c: (-(ham[c] - yer[c]), -w[c], c))[:kalan]:
+        yer[c] += 1
+    return yer
+
+
+# Kripto diliminde Trend-Risk adayi olamayanlar: fiyati dolara/avroya ya da altina bagli tokenler. TL'nin deger
+# kaybi bunlarin 3 aylik getirisini pozitif, volatilitesini dusuk gosterir; geri testte fiilen dolar tutmak demekti.
+TR_HARIC_KRIPTO = frozenset({"USDT", "USDC", "DAI", "FDUSD", "TUSD", "BUSD", "USDP", "PYUSD", "USDE", "USDD",
+                             "EURC", "EURT", "EURI", "PAXG", "XAUT"})
+
+
+def _sayi(x):
+    try:
+        f = float(x)
+        return None if f != f else f
+    except (TypeError, ValueError):
+        return None
+
+
+def _trend_risk_uygun(df_c: pd.DataFrame, cat: str) -> pd.DataFrame:
+    """Fiyat 60 gunluk ortalamanin ustunde (SMA60_Alti False) VE Ret3M > 0. Gosterge bilinmiyorsa aday degil."""
+    if df_c.empty or not {"SMA60_Alti", "Ret3M"} <= set(df_c.columns):
+        return df_c.iloc[0:0]
+    alti = df_c["SMA60_Alti"].map(_bool_veya_none)
+    r3 = df_c["Ret3M"].map(_sayi)
+    m = (alti == False) & r3.map(lambda v: v is not None and v > 0)   # noqa: E712 (None != False)
+    if cat == "KRIPTO":
+        m &= ~df_c["Ticker"].astype(str).str.upper().isin(TR_HARIC_KRIPTO)
+    return df_c[m.astype(bool)]
+
+
+def _risk_basina_getiri(df_c: pd.DataFrame, vol_taban: float = 1.0) -> pd.Series:
+    vol = df_c["Vol"].map(_sayi) if "Vol" in df_c.columns else pd.Series(30.0, index=df_c.index)
+    vol = vol.fillna(30.0).clip(lower=vol_taban)
+    return df_c["Ret3M"].map(_sayi).astype(float) / vol.astype(float)
+
+
+def _para_piyasasi_fonlari(df_uni: pd.DataFrame, sonuc: dict) -> pd.DataFrame:
+    """Trend-Risk'te dolmayan yerler icin: on suzgec ve SAT suzgecinden gecen para piyasasi fonlari,
+    3 aylik getiri / volatilite sirasiyla (geri testteki yedek)."""
+    if "Tur" not in df_uni.columns:
+        return df_uni.iloc[0:0]
+    _gecici = {"uyarilar": [], "sat_elenen": {}}
+    d = _on_suz(df_uni, "TEFAS", _gecici, False)
+    d = _sat_suz(d, "TEFAS", _gecici, False)
+    d = d[d["Tur"].fillna("").astype(str).str.contains("Para Piyasas", case=False)]
+    d = d[d["Ret3M"].map(_sayi).notna()] if "Ret3M" in d.columns else d.iloc[0:0]
+    if d.empty:
+        return d
+    d = d.assign(_m=_risk_basina_getiri(d, vol_taban=0.5))
+    return d.sort_values(["_m", "Ticker"], ascending=[False, True], kind="mergesort")
+
+
+def _trend_risk(df_uni, budget, risk_weights, max_assets, sonuc, watchlist_mode):
+    yer = yer_sayilari(risk_weights, max_assets)
+    sonuc["yer_sayilari"] = dict(yer)
+    havuz = {}
+    for cat, n in yer.items():
+        df_c = _on_suz(df_uni, cat, sonuc, watchlist_mode)
+        df_c = _sat_suz(df_c, cat, sonuc, watchlist_mode)
+        df_c = _trend_risk_uygun(df_c, cat)
+        if not df_c.empty:
+            df_c = df_c.assign(_m=_risk_basina_getiri(df_c))
+            # Trend-Risk puani: kategori icinde risk basina getiri yuzdelik sirasi (0-100, en iyi 100)
+            df_c["_tr"] = (df_c["_m"].rank(method="max", pct=True) * 100).round(1)
+            df_c["_skor"] = df_c.apply(_skor_hesapla, axis=1)
+            df_c = df_c.sort_values(["_m", "Ticker"], ascending=[False, True], kind="mergesort")
+        sonuc["havuz_sayilari"][cat] = int(len(df_c))
+        havuz[cat] = df_c
+
+    per = float(budget or 0) / max_assets if max_assets > 0 else 0.0
+    secim, bos_yer = [], 0
+    karsilanamayan = []
+    for cat, n in yer.items():
+        alinan = 0
+        for _, row in havuz[cat].iterrows():
+            if alinan >= n:
+                break
+            if not watchlist_mode and _fiyat(row) > per:
+                continue     # payina dusen tutardan pahali: siradaki aday
+            secim.append((cat, row))
+            alinan += 1
+        if alinan < n:
+            bos_yer += n - alinan
+            if len(havuz[cat]) and alinan == 0:
+                karsilanamayan.append(cat)
+    sonuc["elenen"] = [c for c, n in yer.items() if n > 0 and sonuc["havuz_sayilari"].get(c, 0) == 0]
+    sonuc["karsilanamayan"] = karsilanamayan
+
+    if bos_yer:
+        pp = _para_piyasasi_fonlari(df_uni, sonuc)
+        secili = {(c, r["Ticker"]) for c, r in secim}
+        eklenen = 0
+        for _, row in pp.iterrows():
+            if eklenen >= bos_yer:
+                break
+            if ("TEFAS", row["Ticker"]) in secili or (not watchlist_mode and _fiyat(row) > per):
+                continue
+            row = row.copy()
+            row["_tr"] = None
+            row["_skor"] = _skor_hesapla(row)
+            secim.append(("TEFAS", row))
+            secili.add(("TEFAS", row["Ticker"]))
+            eklenen += 1
+        sonuc["para_piyasasi_yedek"] = eklenen
+
+    rows = []
+    for cat, row in secim:
+        price = _fiyat(row)
+        if watchlist_mode:
+            lot, gercek = 0, 0.0
+        else:
+            lot = int(per / price) if price > 0 else 0
+            gercek = round(lot * price, 2) if float(row.get("Son_Fiyat", 0) or 0) > 0 else per
+        r = {"cat": cat, "ticker": row["Ticker"], "ad": str(row.get("Ad", row["Ticker"])),
+             "skor": float(row["_skor"]), "fiyat": price, "lot": lot, "gercek": gercek,
+             "rsi": float(row.get("RSI", 50)), "ret1m": float(row.get("Ret1M", 0)),
+             "gercek_fiyat_var": float(row.get("Son_Fiyat", 0) or 0) > 0,
+             "tr_puan": (None if row.get("_tr") is None or _sayi(row.get("_tr")) is None else float(row["_tr"])),
+             "ret3m": _sayi(row.get("Ret3M")), "yedek_ppf": row.get("_tr") is None}
+        rows.append(r)
+    # Siralama: Trend-Risk puani azalan (para piyasasi yedegi en sonda), esitlikte Ticker
+    rows.sort(key=lambda r: (r["tr_puan"] is None, -(r["tr_puan"] or 0), r["ticker"]))
+    if watchlist_mode:
+        sonuc["secilenler"] = rows
+        sonuc["kalan_butce"] = 0.0
+        return sonuc
+    kalan = round(float(budget or 0) - sum(r["gercek"] for r in rows), 2)
+    sonuc["kalan_butce"] = max(_artan_bakiye(rows, kalan), 0.0)
+    sonuc["secilenler"] = rows
+    return sonuc
+
+
+def _artan_bakiye(rows, kalan):
+    """Kalan butce, siradaki varliklardan baslayarak birer lot eklenerek dagitilir (v2.0.7.21'den; guvenlik
+    freni: en fazla 100.000 iterasyon / 5 saniye - bkz. v2.0.7.92). Kalan tutari dondurur."""
+    adaylar = [r for r in rows if r["gercek_fiyat_var"]]
+    t0, iterasyon, ilerleme, fren = time.time(), 0, True, False
+    while kalan > 0.01 and ilerleme and adaylar:
+        ilerleme = False
+        for r in adaylar:
+            if 0 < r["fiyat"] <= kalan:
+                r["lot"] += 1
+                r["gercek"] = round(r["gercek"] + r["fiyat"], 2)
+                kalan = round(kalan - r["fiyat"], 2)
+                ilerleme = True
+            iterasyon += 1
+            if iterasyon >= 100_000 or time.time() - t0 > 5.0:
+                fren = True
+                break
+        if fren:
+            break
+    return kalan
+
+
 def optimize_portfolio(df_uni: pd.DataFrame, budget: float, risk_weights: dict,
-                       max_assets: int, strateji: str = "kuresel",
+                       max_assets: int, strateji: str = VARSAYILAN_STRATEJI,
                        watchlist_mode: bool = False) -> dict:
     """Döndürür:
       secilenler      : nihai (artan bakiye dağıtılmış, sıralı) varlık listesi
       elenen          : slot alamayan kategoriler (kendi havuzunda aday olsa bile)
       karsilanamayan  : payını karşılayacak hiçbir varlık bulunamayan kategoriler
-      havuz_sayilari  : {kategori: uygun aday sayısı (skor>=60 ve Ret1M>0)}
+      havuz_sayilari  : {kategori: uygun aday sayısı (skor>=60 ve Ret1M>0; trend_risk'te Trend-Risk uygunlugu)}
       strateji        : fiilen kullanılan strateji
       kalan_butce     : dağıtılamayan bakiye
     """
     if strateji not in STRATEJILER:
-        strateji = "kuresel"
+        strateji = VARSAYILAN_STRATEJI
     sonuc = {"secilenler": [], "elenen": [], "karsilanamayan": [],
              "havuz_sayilari": {}, "strateji": strateji, "kalan_butce": float(budget or 0),
              "uyarilar": [], "trend_elenen": {}, "sat_elenen": {}}
     if df_uni is None or df_uni.empty:
         return sonuc
+    if strateji == "trend_risk":
+        return _trend_risk(df_uni, budget, risk_weights, max_assets, sonuc, watchlist_mode)
 
     _trend_ort = trend_grup_ortancalari(df_uni)   # v2.0.7.440
     cat_pools = {}
     for cat, weight in risk_weights.items():
         if weight <= 0:
             continue
-        if cat == "TEFAS":
-            df_c = df_uni[(df_uni["Kategori"] == cat) & (df_uni["Ret1M"] != 0)].copy()
-            df_c, _uyari = _tefas_tazelik_suz(df_c)
-            if _uyari:
-                sonuc["uyarilar"].append(_uyari)
-            # v2.0.7.392: genc fon (~1 yildan kisa gecmis) icin AL sinyali uretilmedigi icin otomatik portfoy onerisine alinmaz
-            # (izleme listesi modunda kullanicinin secimi korunur).
-            if not watchlist_mode and "Veri_Sinirli" in df_c.columns:
-                df_c = df_c[~df_c["Veri_Sinirli"].fillna(False).astype(bool)]
-        else:
-            df_c = df_uni[(df_uni["Kategori"] == cat) & (df_uni["Son_Fiyat"] > 0)].copy()
-            # v2.0.7.378: 260 islem gunu altindaki (SINIRLI VERI) hisse icin AL sinyali uretilmedigi
-            # icin otomatik portfoy onerisine de ALINMAZ (izleme listesi modunda kullanicinin secimi korunur).
-            if not watchlist_mode and "Veri_Sinirli" in df_c.columns:
-                df_c = df_c[~df_c["Veri_Sinirli"].fillna(False).astype(bool)]
-        # v2.0.7.380: tedbir/KAP etiketi tasiyan varlik (KAP DIKKAT skoru yariya iner ama 60 ustunde kalabilir)
-        # AL gibi onerilmez (TUM kategoriler); izleme listesi modunda kullanicinin secimi etiketiyle gosterilir.
-        if not watchlist_mode and "Piyasa_Tedbiri" in df_c.columns:
-            df_c = df_c[df_c["Piyasa_Tedbiri"].fillna("").astype(str) == ""]
+        df_c = _on_suz(df_uni, cat, sonuc, watchlist_mode)
         # v2.0.7.440 (Bahri, 30 Kasim 2026): dusus trendindeki varlik optimizasyon tablosuna ALINMAZ. Goreli kural:
         # fiyat 60 gunluk ortalamanin altinda VE 3 aylik getiri kendi grubunun ortancasindan kotu (scoring.py notu).
         # Izleme listesi modunda kullanicinin secimi korunur. Gosterge kolonlari yoksa (eski CSV) kural uygulanmaz.
@@ -239,12 +456,7 @@ def optimize_portfolio(df_uni: pd.DataFrame, budget: float, risk_weights: dict,
             if _dt.any():
                 sonuc["trend_elenen"][cat] = int(_dt.sum())
                 df_c = df_c[~_dt]
-        # v2.0.7.444: SAT sinyalindeki varlik (fiyat < 0,98 x MA20) alinmaz; oran yoksa kural uygulanmaz.
-        if not watchlist_mode and not df_c.empty and "MA20_Oran" in df_c.columns:
-            _sm = df_c["MA20_Oran"].map(_sat_mi).astype(bool)
-            if _sm.any():
-                sonuc["sat_elenen"][cat] = int(_sm.sum())
-                df_c = df_c[~_sm]
+        df_c = _sat_suz(df_c, cat, sonuc, watchlist_mode)
         sonuc["havuz_sayilari"][cat] = int(len(df_c))
         if not df_c.empty:
             cat_pools[cat] = df_c
@@ -265,7 +477,7 @@ def optimize_portfolio(df_uni: pd.DataFrame, budget: float, risk_weights: dict,
         # Görünen skor (1 ondalık) eşitse Ticker alfabetik - HER yerde aynı sıra
         return sorted(rows, key=lambda r: (-round(r["skor"], 1), r["ticker"]))
 
-    slots = _slotlari_belirle(cat_pools, max_assets, strateji)
+    slots = _slotlari_belirle(cat_pools, max_assets, strateji, risk_weights)
 
     # Watchlist (bütçe yok): sadece seçim, tutar/lot yok
     if watchlist_mode:
@@ -320,23 +532,7 @@ def optimize_portfolio(df_uni: pd.DataFrame, budget: float, risk_weights: dict,
     # birer lot daha eklenerek dağıtılır (v2.0.7.21'den taşındı; güvenlik
     # freni: en fazla 100.000 iterasyon / 5 saniye - bkz. v2.0.7.92).
     rows = _sirala(rows)
-    kalan = round(budget - sum(r["gercek"] for r in rows), 2)
-    adaylar = [r for r in rows if r["gercek_fiyat_var"]]
-    t0, iterasyon, ilerleme, fren = time.time(), 0, True, False
-    while kalan > 0.01 and ilerleme and adaylar:
-        ilerleme = False
-        for r in adaylar:
-            if 0 < r["fiyat"] <= kalan:
-                r["lot"] += 1
-                r["gercek"] = round(r["gercek"] + r["fiyat"], 2)
-                kalan = round(kalan - r["fiyat"], 2)
-                ilerleme = True
-            iterasyon += 1
-            if iterasyon >= 100_000 or time.time() - t0 > 5.0:
-                fren = True
-                break
-        if fren:
-            break
+    kalan = _artan_bakiye(rows, round(budget - sum(r["gercek"] for r in rows), 2))
 
     sonuc["secilenler"] = rows
     sonuc["karsilanamayan"] = karsilanamayan
@@ -350,6 +546,15 @@ def elenen_notu(sonuc: dict) -> str:
     metni kullanır. Ayrım: (1) hiç uygun adayı olmayan kategoriler, (2) adayı
     olduğu halde diğer kategorilere göre daha düşük skorlu kalanlar."""
     elenen = sonuc.get("elenen") or []
+    if sonuc.get("strateji") == "trend_risk":   # v2.0.7.445
+        parca = []
+        if elenen:
+            parca.append("uygun aday bulunamadı (fiyatı 60 günlük ortalamanın üstünde ve 3 aylık getirisi pozitif, "
+                         f"SAT sinyalinde olmayan varlık yok): {', '.join(elenen)}")
+        n_pp = int(sonuc.get("para_piyasasi_yedek") or 0)
+        if n_pp:
+            parca.append(f"dolmayan {n_pp} yer para piyasası fonuna ayrıldı")
+        return ("Trend-Risk: " + "; ".join(parca) + ".") if parca else ""
     if not elenen:
         return ""
     havuz = sonuc.get("havuz_sayilari", {})
@@ -383,3 +588,16 @@ def havuz_ozeti(sonuc: dict) -> str:
     """Örn. 'TEFAS 166 · KRIPTO 72 · DOVIZ 9 · BIST 1 · MADEN 0' (uygun aday sayıları)."""
     h = sonuc.get("havuz_sayilari", {})
     return " · ".join(f"{c} {n}" for c, n in sorted(h.items(), key=lambda x: (-x[1], x[0])))
+
+
+def havuz_kosulu(sonuc: dict) -> str:
+    """v2.0.7.445: 'Uygun aday havuzu' satirindaki kosul metni stratejiye gore (uygulama ve e-posta ayni metin)."""
+    if (sonuc or {}).get("strateji") == "trend_risk":
+        return "fiyat 60 günlük ortalamanın üstünde, 3 aylık getiri pozitif, SAT sinyalinde değil"
+    return "skor ≥ 60, pozitif 1A getiri, düşüş trendinde değil"
+
+
+def yer_ozeti(sonuc: dict) -> str:
+    """v2.0.7.445: Trend-Risk yer dagilimi, orn. 'BIST 4 · TEFAS 3 · DOVIZ 1 · KRIPTO 1 · MADEN 1'."""
+    y = (sonuc or {}).get("yer_sayilari") or {}
+    return " · ".join(f"{c} {n}" for c, n in sorted(y.items(), key=lambda x: (-x[1], x[0])) if n)

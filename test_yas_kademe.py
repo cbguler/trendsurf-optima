@@ -239,7 +239,7 @@ def test_optimizer_genc_kripto_almaz():
                      "Vol": 60.0, "Optima_Skor": 99.0, "Gecmis_Gun": g})
     d = _uygula(pd.DataFrame(rows))
     d["Optima_Skor"] = 99.0
-    s = P.optimize_portfolio(d, 100000, {"KRIPTO": 1.0}, 3)
+    s = P.optimize_portfolio(d, 100000, {"KRIPTO": 1.0}, 3, strateji="kuresel")
     sec = {x["ticker"] for x in s["secilenler"]}
     ok("BBB" not in sec and {"AAA", "CCC"} <= sec, f"otomatik oneri 1 yildan genc kriptoyu almaz ({sec})")
 

@@ -152,6 +152,7 @@ aynı anda değerlendirir.
 | Bütçe (TL)        | Yatırım düşündüğünüz toplam tutar. Örnek: 100.000.                                                                   |
 | Risk Toleransı       | Düşük → Yüksek. Düşük risk daha çok TEFAS/döviz, yüksek risk daha çok hisse/kripto ağırlığı verir.                   |
 | Max Varlık Sayısı    | Portföyde en fazla kaç farklı varlık önerilsin (kategori başına). Az sayı yoğunlaşma, çok sayı çeşitlendirme sağlar. |
+| Bütçe Dağılım Stratejisi | **Trend-Risk** (varsayılan), Optimal Dağılım veya Kategorik Dağılım. Seçiminiz kaydedilir; Ana Sayfa ve e-postalar aynı stratejiyle üretilir (bkz. 3.3). |
 
 ## 3.2 Öneri Tablosu Sütunları
 
@@ -231,7 +232,48 @@ göstergeleri ve detaylı analizi açılır.</p></td>
 </tbody>
 </table>
 
-## 3.3 Bütçe Nasıl Dağıtılıyor? (Su Doldurma Mantığı)
+## 3.3 Bütçe Nasıl Dağıtılıyor?
+
+### Trend-Risk (varsayılan strateji, v2.0.7.445)
+
+Trend-Risk, 2025 ve 2026'dan üç dönemde yapılan geri testlerde en
+tutarlı sonucu veren yöntemdir ve uygulamanın varsayılan stratejisidir.
+
+1. **Uygun adaylar:** fiyatı 60 günlük ortalamanın üstünde **ve** son 3
+   aylık getirisi pozitif olan, SAT sinyalinde olmayan varlıklar. Kripto
+   diliminde dolara ya da altına bağlı tokenler (USDT, USDC, PAXG, XAUT
+   gibi) aday olamaz. Tedbirli, KAP uyarılı, işlem görmeyen ve sınırlı
+   geçmiş verili varlıklar her stratejide olduğu gibi dışarıda kalır.
+2. **Sıralama:** her aday kendi kategorisinde **3 aylık getiri /
+   volatilite** oranına, yani aldığı risk başına ne kadar getiri
+   sağladığına göre sıralanır. Tablodaki **Trend-Risk Puanı** bu sıranın
+   kategori içindeki yüzdeliğidir (kategorinin en iyisi 100).
+3. **Yer dağılımı:** her kategoriye risk profilinizdeki payı kadar yer
+   ayrılır. Orta risk ve 10 varlıkta: BIST 4, TEFAS 3, maden 1, döviz 1,
+   kripto 1.
+4. **Eşit bütçe:** her varlığa bütçenin eşit bir payı ayrılır (10
+   varlıkta onda biri). Payına sığmayan pahalı bir varlığın yerine
+   sıradaki aday alınır.
+5. **Boş kalan yer:** bir kategoride uygun aday yoksa o yer, risk başına
+   getirisi en iyi para piyasası fonuna ayrılır (tabloda Trend-Risk
+   Puanı boş görünür, listenin sonunda yer alır).
+
+Optima Skoru ve Sinyal sütunları bu stratejide de bilgi olarak gösterilir;
+ancak seçimi Trend-Risk sırası belirler. Bu yüzden Optima Skoru düşük bir
+varlık listede yer alabilir.
+
+Not: madenlerin TL fiyat arşivi 10 Ekim 2026'da başladığı için 60 günlük
+ortalama ve 3 aylık getiri, arşiv yeterli uzunluğa ulaşana kadar
+hesaplanamaz; o zamana kadar maden yeri para piyasası fonuna gider.
+
+### Optimal Dağılım ve Kategorik Dağılım (Su Doldurma Mantığı)
+
+Bu iki stratejide seçim Optima Skoru'na göre yapılır (skor 60 ve üstü,
+pozitif 1 aylık getiri). **Optimal Dağılım**'da v2.0.7.445'ten itibaren
+her kategoriye risk profilinizdeki payı kadar yer ayrılır; bir
+kategoride yeterli aday yoksa kalan yer diğer kategorilerin en yüksek
+skorlularına geçer. **Kategorik Dağılım**'da uygun adayı olan her
+kategoriye eşit sayıda yer ayrılır.
 
 Sistem önce risk toleransınıza göre bütçenizi kategoriler arasında
 (BIST/TEFAS/Döviz/Maden/Kripto) paylaştırır, sonra her kategori içinde o

@@ -14,10 +14,13 @@ def ok(k, m):
 
 
 def test_adlar_ve_kodlar():
-    ok(P.STRATEJI_SECENEK == {"kuresel": "Optimal Dağılım", "kategori_guvenceli": "Kategorik Dağılım"}, "secenek adlari")
+    # v2.0.7.445: Trend-Risk eklendi (varsayilan); eski iki kod ve adi degismedi
+    ok(P.STRATEJI_SECENEK == {"trend_risk": "Trend-Risk", "kuresel": "Optimal Dağılım",
+                              "kategori_guvenceli": "Kategorik Dağılım"}, "secenek adlari")
     ok(P.STRATEJI_ETIKET == P.STRATEJI_SECENEK, "etiket ve secenek ayni (tek kaynak)")
-    ok(P.STRATEJILER == ("kuresel", "kategori_guvenceli") and set(P.STRATEJI_ACIKLAMA) == set(P.STRATEJILER),
-       "strateji KODLARI degismedi (kayitli kullanici tercihleri gecerli)")
+    ok(P.STRATEJILER == ("trend_risk", "kuresel", "kategori_guvenceli") and set(P.STRATEJI_ACIKLAMA) == set(P.STRATEJILER),
+       "strateji KODLARI: eski ikisi aynen, trend_risk eklendi (kayitli kullanici tercihleri gecerli)")
+    ok(P.VARSAYILAN_STRATEJI == "trend_risk", "varsayilan strateji Trend-Risk (v2.0.7.445)")
 
 
 def test_eski_ad_kalmadi():
@@ -29,7 +32,7 @@ def test_eski_ad_kalmadi():
 def test_uygulama_ve_eposta_ayni_kaynagi_kullanir():
     app = open("app.py", encoding="utf-8").read()
     em = open("emailer.py", encoding="utf-8").read()
-    ok("STRATEJI_SECENEK['kuresel']" in app and "STRATEJI_SECENEK[_sonuc['strateji']]" in app, "app.py etiketleri sabitten alir")
+    ok("STRATEJI_SECENEK[k] for k in STRATEJILER" in app and "STRATEJI_SECENEK[_sonuc['strateji']]" in app, "app.py etiketleri sabitten alir")
     ok("STRATEJI_SECENEK.get(_sonuc.get('strateji')" in em, "e-posta etiketi sabitten alir")
     ok('"Bütçe Dağılım Stratejisi"' in app, "basliginin kendisi degismedi")
 

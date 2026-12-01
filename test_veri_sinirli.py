@@ -157,13 +157,13 @@ def test_optimizer_dislar():
         rows.append({"Ticker": t, "Ad": t, "Kategori": "BIST", "Son_Fiyat": 10.0, "RSI": 50.0, "Ret1M": 5.0,
                      "Vol": 30.0, "Optima_Skor": 90.0, "Veri_Sinirli": sinirli})
     df = pd.DataFrame(rows)
-    s = P.optimize_portfolio(df, 100000, {"BIST": 1.0}, 3)
+    s = P.optimize_portfolio(df, 100000, {"BIST": 1.0}, 3, strateji="kuresel")
     secilen = {x["ticker"] for x in s["secilenler"]}
     ok("BBB" not in secilen and {"AAA", "CCC"} <= secilen, "sinirli veri otomatik oneriye alinmaz")
-    s2 = P.optimize_portfolio(df, 100000, {"BIST": 1.0}, 3, watchlist_mode=True)
+    s2 = P.optimize_portfolio(df, 100000, {"BIST": 1.0}, 3, watchlist_mode=True, strateji="kuresel")
     ok("BBB" in {x["ticker"] for x in s2["secilenler"]}, "izleme listesi modunda kullanici secimi korunur")
     df2 = df.drop(columns=["Veri_Sinirli"])
-    s3 = P.optimize_portfolio(df2, 100000, {"BIST": 1.0}, 3)
+    s3 = P.optimize_portfolio(df2, 100000, {"BIST": 1.0}, 3, strateji="kuresel")
     ok(len(s3["secilenler"]) == 3, "kolon yoksa davranis degismez")
 
 

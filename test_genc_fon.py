@@ -115,10 +115,10 @@ def test_optimizer_genc_fonu_almaz_izleme_listesinde_tutar():
     # genc fonun skoru yariya indigi icin zaten esik altinda; bayrak ayrica da disarida birakir: skoru elle yuksek tut
     d.loc[d.Ticker == "GNC2", "Optima_Skor"] = 95.0
     d.loc[d.Ticker == "ESKI", "Optima_Skor"] = 90.0
-    s = P.optimize_portfolio(d, 100000, {"TEFAS": 1.0}, 5)
+    s = P.optimize_portfolio(d, 100000, {"TEFAS": 1.0}, 5, strateji="kuresel")
     sec = {x["ticker"] for x in s["secilenler"]}
     ok("GNC2" not in sec and "ESKI" in sec, f"otomatik oneri genc fonu almaz (secilen: {sec})")
-    s2 = P.optimize_portfolio(d, 100000, {"TEFAS": 1.0}, 5, watchlist_mode=True)
+    s2 = P.optimize_portfolio(d, 100000, {"TEFAS": 1.0}, 5, watchlist_mode=True, strateji="kuresel")
     ok("GNC2" in {x["ticker"] for x in s2["secilenler"]}, "izleme listesi modunda kullanicinin secimi korunur")
 
 

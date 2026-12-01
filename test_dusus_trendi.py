@@ -110,15 +110,15 @@ def evren():
 
 ort = P.trend_grup_ortancalari(evren())
 ok(abs(ort[("BIST", "")] - (-20.0)) < 1e-9, f"BIST ortancasi: {ort}")
-s1 = P.optimize_portfolio(evren(), 10000, {"BIST": 1.0}, 5)
+s1 = P.optimize_portfolio(evren(), 10000, {"BIST": 1.0}, 5, strateji="kuresel")
 secilen = {r["ticker"] for r in s1["secilenler"]}
 ok(secilen == {"BBB", "CCC", "DDD"}, f"secilenler: {secilen}")
 ok(s1["trend_elenen"] == {"BIST": 1}, f"trend_elenen: {s1['trend_elenen']}")
 ok("BIST 1" in P.trend_notu(s1) and "ortanca" in P.trend_notu(s1), P.trend_notu(s1))
-s2 = P.optimize_portfolio(evren(), 10000, {"BIST": 1.0}, 5, watchlist_mode=True)
+s2 = P.optimize_portfolio(evren(), 10000, {"BIST": 1.0}, 5, watchlist_mode=True, strateji="kuresel")
 ok("AAA" in {r["ticker"] for r in s2["secilenler"]}, "izleme listesinde kullanicinin secimi korunur")
 eski = evren().drop(columns=["SMA60_Alti", "Ret3M"])
-s3 = P.optimize_portfolio(eski, 10000, {"BIST": 1.0}, 5)
+s3 = P.optimize_portfolio(eski, 10000, {"BIST": 1.0}, 5, strateji="kuresel")
 ok(not s3["trend_elenen"], "gosterge kolonu olmayan eski CSV: kural uygulanmaz")
 
 # 12) Fon turu gruplari: hisse fonu hisse fonlariyla, para piyasasi para piyasasiyla; kucuk grup -> kategori

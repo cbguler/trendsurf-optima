@@ -394,7 +394,7 @@ else:
 # okuyor - ENV değişkenleri SADECE admin_email'in users tablosunda
 # bulunamadığı (örn. ilk kurulum) nadir durumda yedek olarak kullanılıyor.
 # ----------------------------------------------------------------------------
-_strateji = "kuresel"
+_strateji = "trend_risk"   # v2.0.7.445: varsayilan
 try:
     from db import get_conn, get_portfoy_ayarlari
     _conn_ayar = get_conn()
