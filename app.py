@@ -2845,14 +2845,23 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
                 showlegend=False
             ), row=2, col=1)
         if has_akis:
+            # v2.0.7.449 (Bahri'nin talebi - "mavi/lacivert daha uygun bir renk uyumu olur ... BIST ve kripto
+            # grafiklerindekiler gibi standart"): cubuk yuksekligi akisin BUYUKLUGU (hacim gibi hep pozitif),
+            # renk YONU: mavi = net giris, lacivert = net cikis (hacimdeki yukselen/dusen paletiyle ayni).
+            # Isaretli tutar uzerine gelince yazar. Akis olmayan gunde cubuk yok.
             _ak = hist["Net_Akis"]
             _yat = hist["Yatirimci"] if "Yatirimci" in hist.columns else pd.Series(float("nan"), index=hist.index)
+
+            def _tl(v):
+                return f"{abs(v):,.0f}".replace(",", ".")
+            _etiket = [("" if v != v else (f"Net giriş +{_tl(v)} TL" if v >= 0 else f"Net çıkış -{_tl(v)} TL"))
+                       for v in _ak]
             fig.add_trace(go.Bar(
-                x=hist.index, y=_ak, name="Net para akışı",
-                marker=dict(color=["#00732f" if (v == v and v >= 0) else "#b71c1c" for v in _ak]),
-                opacity=0.8, showlegend=False,
-                customdata=[("" if y != y else f"{int(y):,}".replace(",", ".")) for y in _yat],
-                hovertemplate="%{x|%d.%m.%Y}<br>Net akış: %{y:,.0f} TL<br>Yatırımcı: %{customdata}<extra></extra>",
+                x=hist.index, y=_ak.abs(), name="Para akışı",
+                marker=dict(color=["#3b7dd8" if (v == v and v >= 0) else "#1b2a4a" for v in _ak]),
+                opacity=0.75, showlegend=False,
+                customdata=[[e, ("" if y != y else f"{int(y):,}".replace(",", "."))] for e, y in zip(_etiket, _yat)],
+                hovertemplate="%{x|%d.%m.%Y}<br>%{customdata[0]}<br>Yatırımcı: %{customdata[1]}<extra></extra>",
             ), row=2, col=1)
     else:
         col = "Close" if "Close" in hist.columns else hist.columns[0]
@@ -2899,12 +2908,9 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
         if has_volume:
             _gorunen_hacim = _gorunen["Volume"] if "Volume" in _gorunen.columns else None
             _hacim_max = float(_gorunen_hacim.max()) * 1.05 if _gorunen_hacim is not None and len(_gorunen_hacim) else None
-        else:   # v2.0.7.442: net akis artı/eksi - aralik sifiri da kapsar
-            _ga = _gorunen["Net_Akis"].dropna() if "Net_Akis" in _gorunen.columns else pd.Series(dtype=float)
-            _hacim_max = max(float(_ga.max()), 0.0) * 1.05 if len(_ga) else None
-            _hacim_min = min(float(_ga.min()), 0.0) * 1.05 if len(_ga) else 0.0
-            if _hacim_max is not None and _hacim_max == _hacim_min:
-                _hacim_max = None
+        else:   # v2.0.7.449: para akisi buyuklugu (hep pozitif) - hacim gibi 0'dan baslar
+            _ga = _gorunen["Net_Akis"].dropna().abs() if "Net_Akis" in _gorunen.columns else pd.Series(dtype=float)
+            _hacim_max = float(_ga.max()) * 1.05 if len(_ga) and float(_ga.max()) > 0 else None
         # 2 satirli subplot duzeni
         fig.update_layout(
             height=490, paper_bgcolor="#fff", plot_bgcolor="#fafbff",
@@ -2925,7 +2931,7 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
         fig.update_yaxes(**_eksen_ortak,
                          range=([_hacim_min, _hacim_max] if _hacim_max is not None else None),
                          autorange=(_hacim_max is None),
-                         title_text=("Hacim" if has_volume else "Net akış (TL)"),
+                         title_text=("Hacim" if has_volume else "Para akışı (TL)"),
                          title_font=dict(size=10, color="#6c7a9c"),
                          row=2, col=1)
     else:

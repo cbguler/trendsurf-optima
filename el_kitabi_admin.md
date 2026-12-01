@@ -658,6 +658,10 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   GÜÇLÜ AL / KADEMELİ AL kaldırıldı (`_AL_ETIKETLERI` geriye uyum için
   ikisini de tanır). Uygunluk kuralı tek yerde (scoring); bütçe
   optimizasyonu da onu çağırır.
+- **v2.0.7.449 — Fon para akışı paneli:** `candle_fig` `has_akis`
+  dalında çubuk yüksekliği `abs(Net_Akis)`, renk mavi (#3b7dd8) giriş /
+  lacivert (#1b2a4a) çıkış (hacim paletiyle aynı); işaretli tutar
+  hover'da. Eksen 0'dan başlar, başlık "Para akışı (TL)".
 
 ### Ağustos–Eylül 2026 (v2.0.7.100 – v2.0.7.292) — Beklenti Modu, Kaynak Çeşitlendirme, İnteraktif Grafikler
 
