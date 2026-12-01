@@ -645,6 +645,11 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   Kayıtlı birim listede yoksa korunur (eskiden düzeltme formu "Adet"e
   çeviriyordu); döviz varsayılanı kurun para birimi. Veritabanı
   değişikliği yok (`portfolio.unit_type` serbest metin).
+- **v2.0.7.447 — Acil düzeltme:** 445'teki tek seferlik strateji geçişi
+  init_db'de ham psycopg2 imlecine `?` yer tutucusuyla yazılmıştı; hata
+  işlemi bozdu, uygulama açılmadı (InFailedSqlTransaction). `%s` +
+  SAVEPOINT ile düzeltildi. Kural: init_db'de `c` ham psycopg2 imlecidir;
+  hata verebilecek komut SAVEPOINT içinde olmalı.
 
 ### Ağustos–Eylül 2026 (v2.0.7.100 – v2.0.7.292) — Beklenti Modu, Kaynak Çeşitlendirme, İnteraktif Grafikler
 
