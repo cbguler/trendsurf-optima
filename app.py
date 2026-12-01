@@ -6812,8 +6812,9 @@ if page=="Ana Sayfa":
         base_cols = ["Kategori","Ticker","Ad","Optima Skoru","Sinyal","RSI","1A Getiri %",
                      "Emir Fiyatı","Birim","Tutar (₺)"]
         if _sonuc.get("strateji") == "trend_risk":   # v2.0.7.445: secimi belirleyen olculer one alinir
-            base_cols = ["Kategori","Ticker","Ad","Trend-Risk Puanı","3A Getiri %","Optima Skoru","Sinyal",
-                         "1A Getiri %","Emir Fiyatı","Birim","Tutar (₺)"]
+            # v2.0.7.448 (Bahri): 3A Getiri % hemen 1A Getiri %'nin solunda
+            base_cols = ["Kategori","Ticker","Ad","Trend-Risk Puanı","Optima Skoru","Sinyal",
+                         "3A Getiri %","1A Getiri %","Emir Fiyatı","Birim","Tutar (₺)"]
         col_order = base_cols
         df_opt = df_opt[[c for c in col_order if c in df_opt.columns]]
 
