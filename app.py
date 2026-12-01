@@ -1957,10 +1957,13 @@ def enrich(row, period="1y", pre_fetched_hist=None):
     max_dd = None          # son 1Y maksimum drawdown yuzdesi (negatif sayi)
     dd_adj = 0             # Max DD icin skor cezasi
 
+    _ma20_oran = None   # v2.0.7.444
     if not hist.empty:
         pr=hist["Close"].dropna() if "Close" in hist.columns else hist.iloc[:,0].dropna()
         live_rsi=calc_rsi(pr); last=float(pr.iloc[-1])
         ma20=float(pr.rolling(20).mean().iloc[-1]) if len(pr)>=20 else last
+        if len(pr) >= 20 and ma20 > 0:
+            _ma20_oran = round(last / ma20, 4)
         trend="YUKSELIS" if last>=ma20 else "DUSUS"
         ret3m=round((last/float(pr.iloc[-66])-1)*100,2) if len(pr)>=66 else 0.0
         live_vol=round(float(pr.pct_change().std()*np.sqrt(252)*100),1) if len(pr)>5 else csv_vol
@@ -2028,6 +2031,7 @@ def enrich(row, period="1y", pre_fetched_hist=None):
                 vol_trend=vol_trend,vol_ratio=vol_ratio,
                 week52_high=week52_high,week52_low=week52_low,week52_pct=week52_pct,
                 ma20=float(hist["Close"].rolling(20).mean().iloc[-1]) if (not hist.empty and "Close" in hist.columns and len(hist)>=20) else None,
+                ma20_oran=_ma20_oran,   # v2.0.7.444: tek SAT sinyali (son fiyat / MA20; 20 gunden az veri -> None)
                 ma50=ma50_val,max_dd=max_dd,
                 macd=macd_v,macd_sig=macd_s,
                 live_rsi=live_rsi,live_vol=live_vol)
@@ -2072,7 +2076,7 @@ def live_optima_score(row, period="1mo"):
 def _sinyal_renk_stil(v):
     """v2.0.7.31/32 - Sinyal metnine gore renk dondurur (Bahri'nin talebi):
     GUCLU AL koyu yesil, KADEMELI AL acik yesil, TUT IZLE sari,
-    KADEMELI SAT turuncu, NET SAT kirmizi. Sadece YAZI RENGI + kalin -
+    SAT kirmizi (v2.0.7.444: tek SAT). Sadece YAZI RENGI + kalin -
     v2.0.7.32'de arkaplan/hucre dolgusu kaldirildi (Bahri: 'sadece
     yazinin rengi degissin, hucre komple degismesin'). clickable_table()
     ve Portfoyum tablosunda ortak kullanilir."""
@@ -2094,9 +2098,7 @@ def _sinyal_renk_stil(v):
         return "color: #66bb6a; font-weight: 700;"
     elif "TUT" in v:
         return "color: #b8860b; font-weight: 700;"
-    elif "KADEMELİ SAT" in v or "KADEMELI SAT" in v:
-        return "color: #e67e22; font-weight: 700;"
-    elif "NET SAT" in v:
+    elif v.strip() == "SAT":   # v2.0.7.444: tek SAT sinyali (KADEMELI SAT / NET SAT kaldirildi)
         return "color: #e74c3c; font-weight: 700;"
     return ""
 
@@ -6981,7 +6983,7 @@ if page=="Ana Sayfa":
                     # yanlislikla hep 0 gosteriyordu - "== True" ile duzeltildi.
                     if sel_row_ana.get("_gecmis_veri_yok") == True:
                         disp_score_ana = 0.0
-                    sig_lbl, sig_cls = get_signal_row(sel_row_ana, disp_score_ana, d["rsi"], d["trend"])
+                    sig_lbl, sig_cls = get_signal_row(sel_row_ana, disp_score_ana, d["rsi"], d["trend"], d.get("ma20_oran"))
 
                 _kpl_ana = _kapali_mi(sel_row_ana)      # v2.0.7.435
                 r1,r2,r3,r4,r5 = st.columns(5)
@@ -7161,7 +7163,7 @@ if page=="Ana Sayfa":
                             _total_adj = d.get("total_adj", d.get("score_adj", 0))
                             teknik_skor = teknik_skor + _total_adj
                             combined = max(0, min(100, round(tech_with_fund + _total_adj, 1)))
-                        final_lbl, final_cls = get_signal_row(sel_row_ana, combined, d["rsi"], d["trend"])
+                        final_lbl, final_cls = get_signal_row(sel_row_ana, combined, d["rsi"], d["trend"], d.get("ma20_oran"))
                         from kap_client import kaynak_notu
                         st.caption(f"Kaynak: {kaynak_notu(raw, _temel_k)}")
                         if _kpl_ana:
@@ -7614,6 +7616,7 @@ elif page=="Portföyüm":
                 _d_pf_sinyal = enrich(_row, "3mo")
                 _trend_v = _d_pf_sinyal["trend"]
                 _rsi_v = _d_pf_sinyal["rsi"]
+                _m20_v = _d_pf_sinyal.get("ma20_oran")   # v2.0.7.444
             except Exception:
                 # enrich() basarisiz olursa (orn. gecici veri kaynagi
                 # sorunu), eski hizli yonteme duser - tablo hic bos
@@ -7621,7 +7624,8 @@ elif page=="Portföyüm":
                 _rsi_v = _sf(_row.get("RSI"), 50.0)
                 _ret1m_v = _sf(_row.get("Ret1M"), 0.0)
                 _trend_v = "YUKSELIS" if _ret1m_v >= 0 else "DUSUS"
-            _sig_lbl, _ = get_signal_row(_row, _skor, _rsi_v, _trend_v)
+                _m20_v = None
+            _sig_lbl, _ = get_signal_row(_row, _skor, _rsi_v, _trend_v, _m20_v)
         else:
             _sig_lbl = "—"
 
@@ -8009,7 +8013,7 @@ elif page=="Portföyüm":
                 # yanlislikla hep 0 gosteriyordu - "== True" ile duzeltildi.
                 if _sr.get("_gecmis_veri_yok") == True:
                     disp_score_pf = 0.0
-                _sig_lbl, _sig_cls = get_signal_row(_sr, disp_score_pf, _d["rsi"], _d["trend"])
+                _sig_lbl, _sig_cls = get_signal_row(_sr, disp_score_pf, _d["rsi"], _d["trend"], _d.get("ma20_oran"))
             _kpl_pf = _kapali_mi(_sr)      # v2.0.7.435
             _m1,_m2,_m3,_m4,_m5 = st.columns(5)
             _m1.metric("Son Fiyat",   fmt_tr(float(_sr['Son_Fiyat']),4))
@@ -8146,7 +8150,7 @@ elif page=="Portföyüm":
                         _total_adj2 = _d.get("total_adj", _d.get("score_adj", 0))
                         _teknik_skor = _teknik_skor + _total_adj2
                         _combined = max(0, min(100, round(_tech_with_fund + _total_adj2, 1)))
-                    _final_lbl, _final_cls = get_signal_row(_sr, _combined, _d["rsi"], _d["trend"])
+                    _final_lbl, _final_cls = get_signal_row(_sr, _combined, _d["rsi"], _d["trend"], _d.get("ma20_oran"))
 
                     # Kaynak bilgisi
                     from kap_client import kaynak_notu, temel_satiri as _ts_
@@ -8424,7 +8428,7 @@ elif page in CAT:
         # liste ile birebir ayni (dogru) mantigi kullanir.
         if sel_row.get("_gecmis_veri_yok") == True:
             disp_score_cat = 0.0
-        sig_lbl,sig_cls=get_signal_row(sel_row,disp_score_cat,d["rsi"],d["trend"])
+        sig_lbl,sig_cls=get_signal_row(sel_row,disp_score_cat,d["rsi"],d["trend"],d.get("ma20_oran"))
 
     _kpl_cat = _kapali_mi(sel_row)      # v2.0.7.435
     r1,r2,r3,r4,r5=st.columns(5)
@@ -8560,7 +8564,7 @@ elif page in CAT:
                 _total_adj3 = d.get("total_adj", d.get("score_adj", 0))
                 teknik_skor = teknik_skor + _total_adj3
                 combined = max(0, min(100, round(_tech_with_fund + _total_adj3, 1)))
-            final_lbl, final_cls = get_signal_row(sel_row, combined, d["rsi"], d["trend"])
+            final_lbl, final_cls = get_signal_row(sel_row, combined, d["rsi"], d["trend"], d.get("ma20_oran"))
 
             # Kaynak bilgisi
             # v2.0.7.50 - DUZELTME (Bahri'nin bulgusu): "_kap_note" alani

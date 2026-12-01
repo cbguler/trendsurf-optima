@@ -27,6 +27,7 @@ import pandas as pd
 from scoring import optima_score as _optima_score_fn
 from scoring import dusus_trendinde_mi as _dusus_trendinde_mi
 from scoring import akis_degeri as _akis_degeri
+from scoring import sat_mi as _sat_mi   # v2.0.7.444: tek SAT sinyali
 
 STRATEJILER = ("kuresel", "kategori_guvenceli")
 
@@ -193,7 +194,7 @@ def optimize_portfolio(df_uni: pd.DataFrame, budget: float, risk_weights: dict,
         strateji = "kuresel"
     sonuc = {"secilenler": [], "elenen": [], "karsilanamayan": [],
              "havuz_sayilari": {}, "strateji": strateji, "kalan_butce": float(budget or 0),
-             "uyarilar": [], "trend_elenen": {}}
+             "uyarilar": [], "trend_elenen": {}, "sat_elenen": {}}
     if df_uni is None or df_uni.empty:
         return sonuc
 
@@ -238,6 +239,12 @@ def optimize_portfolio(df_uni: pd.DataFrame, budget: float, risk_weights: dict,
             if _dt.any():
                 sonuc["trend_elenen"][cat] = int(_dt.sum())
                 df_c = df_c[~_dt]
+        # v2.0.7.444: SAT sinyalindeki varlik (fiyat < 0,98 x MA20) alinmaz; oran yoksa kural uygulanmaz.
+        if not watchlist_mode and not df_c.empty and "MA20_Oran" in df_c.columns:
+            _sm = df_c["MA20_Oran"].map(_sat_mi).astype(bool)
+            if _sm.any():
+                sonuc["sat_elenen"][cat] = int(_sm.sum())
+                df_c = df_c[~_sm]
         sonuc["havuz_sayilari"][cat] = int(len(df_c))
         if not df_c.empty:
             cat_pools[cat] = df_c
@@ -361,11 +368,15 @@ def elenen_notu(sonuc: dict) -> str:
 def trend_notu(sonuc: dict) -> str:
     """v2.0.7.440: dusus trendi kurali nedeniyle tabloya alinmayan varlik sayilari (uygulama ve e-posta ayni metin)."""
     te = {c: n for c, n in (sonuc.get("trend_elenen") or {}).items() if n}
-    if not te:
-        return ""
-    sayilar = ", ".join(f"{c} {n}" for c, n in sorted(te.items(), key=lambda x: (-x[1], x[0])))
-    return ("Düşüş trendi kuralı (fiyat 60 günlük ortalamanın altında ve 3 aylık getiri kendi grubunun "
-            f"ortanca getirisinden kötü) nedeniyle tabloya alınmayan: {sayilar}.")
+    se = {c: n for c, n in (sonuc.get("sat_elenen") or {}).items() if n}   # v2.0.7.444
+    _s = lambda d: ", ".join(f"{c} {n}" for c, n in sorted(d.items(), key=lambda x: (-x[1], x[0])))
+    parca = []
+    if te:
+        parca.append("Düşüş trendi kuralı (fiyat 60 günlük ortalamanın altında ve 3 aylık getiri kendi grubunun "
+                     f"ortanca getirisinden kötü) nedeniyle tabloya alınmayan: {_s(te)}.")
+    if se:
+        parca.append(f"SAT sinyali (fiyat 20 günlük ortalamanın %2'den fazla altında) nedeniyle tabloya alınmayan: {_s(se)}.")
+    return " ".join(parca)
 
 
 def havuz_ozeti(sonuc: dict) -> str:

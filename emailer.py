@@ -144,15 +144,14 @@ def _optima_score(row) -> float:
 def _sig_color(score: float) -> str:
     if score >= 80: return "#00732f"
     if score >= 60: return "#1a7a3a"
-    if score >= 40: return "#8a5e00"
-    return "#b71c1c"
+    return "#8a5e00"
 
 
 def _sig_lbl(score: float) -> str:
+    """v2.0.7.444: skor yalniz AL / TUT IZLE ayrimini yapar; SAT fiyat/MA20 oranindan gelir (_sinyal_ve_renk)."""
     if score >= 80: return "GÜÇLÜ AL"
     if score >= 60: return "KADEMELİ AL"
-    if score >= 40: return "TUT İZLE"
-    return "SAT"
+    return "TUT İZLE"
 
 
 def _satir_bul(df_uni, ticker, cat=None):
@@ -176,6 +175,11 @@ def _sinyal_ve_renk(row, skor: float):
         t = tedbir_deger(row)
         if t:
             return t, SINYAL_RENK.get(TEDBIR_SINIF[t], "#444444")
+        # v2.0.7.444: tek SAT sinyali - fiyat 20 gunluk ortalamanin %2'den fazla altindaysa SAT (uygulamayla ayni)
+        from uyari_katmani import satir_ma20_orani
+        from scoring import sat_mi, SAT_ETIKET
+        if sat_mi(satir_ma20_orani(row)):
+            return SAT_ETIKET, "#b71c1c"
         lbl, renk = _sig_lbl(skor), _sig_color(skor)
         if veri_sinirli_mi(row) and lbl in ("GÜÇLÜ AL", "KADEMELİ AL"):
             return "TUT İZLE", _sig_color(40.0)
@@ -412,8 +416,8 @@ def _build_portfolio_section(portfolio: list, df_uni: pd.DataFrame) -> str:
         if not match.empty:
             skor = _optima_score(match.iloc[0])
         sl, sc = _sinyal_ve_renk(match.iloc[0] if not match.empty else None, skor)
-        if skor <= 0 and sl in ("SAT",):
-            sl = "—"      # skoru olmayan (veri yok) pozisyon: eski davranis; tedbir etiketi ise skor 0 olsa da gosterilir
+        if skor <= 0 and sl == "TUT İZLE":
+            sl = "—"      # skoru olmayan (veri yok) pozisyon: eski davranis; tedbir etiketi ve SAT (fiyat/MA20) gosterilir
 
         pnl_pct = round((cur / mal - 1) * 100, 2) if mal > 0 and cur > 0 else 0.0
         toplam  = round(cur * adet, 2)
@@ -575,7 +579,6 @@ def _email_sig(sig: str) -> str:
         "KADEMELİ AL": "Kademeli<br>Al",
         "TUT İZLE":    "Tut<br>İzle",
         "SAT":         "Sat",
-        "NET SAT":     "Net<br>Sat",
     }
     # v2.0.7.380: tedbir/KAP etiketleri (KAP UYARISI, KAP DIKKAT, ISLEME KAPALI...) iki kelimeliyse alt alta
     return mapping.get(sig, str(sig).replace(" ", "<br>", 1))

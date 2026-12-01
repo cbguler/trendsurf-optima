@@ -160,7 +160,7 @@ aynı anda değerlendirir.
 | Kategori         | BIST, TEFAS, Döviz, Maden, Kripto                                                       |
 | Ticker           | Varlığın işlem sembolü                                                                  |
 | Optima Skoru     | 0-100 arası bileşik puan (yüksek = daha güçlü pozisyon)                                 |
-| Sinyal           | Güçlü Al / Kademeli Al / Tut-İzle / Kademeli Sat / Net Sat                              |
+| Sinyal           | Güçlü Al / Kademeli Al / Tut-İzle / Sat                                                 |
 | RSI              | Göreceli Güç Endeksi (30 altı aşırı satım, 70 üzeri aşırı alım)                         |
 | 1A Getiri %      | Son 1 aylık fiyat getirisi                                                              |
 | Emir Fiyatı      | Güncel piyasa fiyatı — limit emir girerken referans alın                                |
@@ -169,10 +169,12 @@ aynı anda değerlendirir.
 
 ### Sinyal Hangi Koşullarda Belirlenir? (Detaylı Tablo)
 
-Sinyal, sadece Optima Skoru'na değil, skorla birlikte trend yönüne (son
-1 aylık getiri artıda mı eksi mi) ve RSI'ın hangi bölgede olduğuna da
-bakar. Aşağıdaki tablo, uygulamada kullanılanla birebir aynı renklerle
-gösterilmiştir:
+Sinyal, sadece Optima Skoru'na değil, skorla birlikte trend yönüne (fiyat
+20 günlük ortalamanın üstünde mi altında mı) ve RSI'ın hangi bölgede olduğuna
+da bakar. **SAT sinyali ise yalnızca fiyata bağlıdır:** fiyat 20 günlük
+ortalamanın %2'den fazla altına inerse, skoru ne olursa olsun sinyal SAT olur
+ve bu varlık bütçe optimizasyonuna alınmaz. Aşağıdaki tablo, uygulamada
+kullanılanla birebir aynı renklerle gösterilmiştir:
 
 <table>
 <thead>
@@ -183,6 +185,11 @@ gösterilmiştir:
 </tr>
 </thead>
 <tbody>
+<tr>
+<td style="padding:8px;">Her skor</td>
+<td style="padding:8px;">Fiyat, 20 günlük ortalamanın %2'den fazla altında (önce bu koşula bakılır)</td>
+<td style="padding:8px;"><strong style="color:#e74c3c;">SAT</strong></td>
+</tr>
 <tr>
 <td style="padding:8px;">≥ 80</td>
 <td style="padding:8px;">Yükseliş trendi + RSI 35-65 arası</td>
@@ -204,19 +211,9 @@ gösterilmiştir:
 <td style="padding:8px;"><strong style="color:#b8860b;">TUT İZLE</strong></td>
 </tr>
 <tr>
-<td style="padding:8px;">≥ 40</td>
-<td style="padding:8px;">Düşüş trendi + RSI &gt; 70 (aşırı alımdan zayıflayan)</td>
-<td style="padding:8px;"><strong style="color:#e67e22;">KADEMELİ SAT</strong></td>
-</tr>
-<tr>
-<td style="padding:8px;">≥ 40</td>
-<td style="padding:8px;">(yukarıdaki koşul sağlanmazsa)</td>
-<td style="padding:8px;"><strong style="color:#b8860b;">TUT İZLE</strong></td>
-</tr>
-<tr>
-<td style="padding:8px;">&lt; 40</td>
+<td style="padding:8px;">&lt; 60</td>
 <td style="padding:8px;">—</td>
-<td style="padding:8px;"><strong style="color:#e74c3c;">NET SAT</strong></td>
+<td style="padding:8px;"><strong style="color:#b8860b;">TUT İZLE</strong></td>
 </tr>
 </tbody>
 </table>
@@ -1107,7 +1104,7 @@ Bu bölüm, uygulama genelinde karşınıza çıkan sayısal göstergelerin ne
 
 | **Terim**                                                  | **Anlamı**                                                                                                                                                                                                                                                         |
 |------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Optima Skoru                                               | 0-100 arası bileşik puan. RSI zonu, momentum, volatilite ve temel analizin ağırlıklı ortalamasıdır. Yüksek puan Güçlü Al, düşük puan Net Sat yönünde bir sinyale karşılık gelir (bkz. Sinyal).                                                                     |
+| Optima Skoru                                               | 0-100 arası bileşik puan. RSI zonu, momentum, volatilite ve temel analizin ağırlıklı ortalamasıdır. Yüksek puan Güçlü Al yönünde bir sinyale karşılık gelir; Sat sinyali skordan değil fiyatın 20 günlük ortalamaya göre konumundan gelir (bkz. Sinyal).                                                                     |
 | RSI (Göreceli Güç Endeksi)                                 | 0-100 arası bir momentum göstergesi. 30'un altı "aşırı satım" (fiyat aşırı düşmüş olabilir), 70'in üzeri "aşırı alım" (fiyat aşırı yükselmiş olabilir) bölgesi sayılır. Tek başına alım/satım sinyali değildir, diğer göstergelerle birlikte değerlendirilmelidir. |
 | MACD                                                       | İki farklı hareketli ortalamanın (genelde 12 ve 26 günlük) farkına dayanan bir trend/momentum göstergesi. MACD çizgisinin sinyal çizgisini yukarı kesmesi genelde yükseliş, aşağı kesmesi düşüş sinyali olarak yorumlanır.                                         |
 | MA20 / MA50                                                | Son 20 veya 50 günün ortalama kapanış fiyatı (hareketli ortalama). Fiyat bu ortalamaların üzerindeyse kısa/orta vadeli trend yukarı, altındaysa aşağı yönlü kabul edilir.                                                                                          |
@@ -1122,7 +1119,7 @@ Bu bölüm, uygulama genelinde karşınıza çıkan sayısal göstergelerin ne
 | Ex-Date                                                    | Temettü hakkının düştüğü tarih. Bu tarihten önceki günün kapanışında hisseye sahip olunması, o dönemin temettüsünü almak için gereklidir.                                                                                                                          |
 | K/Z (TL) ve K/Z %                                          | Portföyünüzdeki bir pozisyonun mutlak (TL) ve yüzdesel kâr/zararı. Güncel değer ile alış maliyeti arasındaki farktır.                                                                                                                                              |
 | Peak (Tepe Fiyat)                                          | Kâr realizasyonu uyarı sisteminin izlediği, bir varlığın şimdiye kadar gördüğü en yüksek fiyat. Bu tepeden belirlediğiniz oranda düşüş olduğunda uyarı tetiklenir.                                                                                                 |
-| Sinyal (Güçlü Al / Kademeli Al / Tut-İzle / Kademeli Sat / Net Sat) | Optima Skoru'nun kategorik karşılığıdır; yüksekten düşüğe doğru sıralanır: Güçlü Al, Kademeli Al, Tut-İzle, Kademeli Sat, Net Sat. Skor+trend+RSI koşullarının detaylı tablosu için bkz. Bölüm 3.2.                                                                                                                                          |
+| Sinyal (Güçlü Al / Kademeli Al / Tut-İzle / Sat) | Güçlü Al, Kademeli Al ve Tut-İzle Optima Skoru'nun kategorik karşılığıdır. Sat, fiyat 20 günlük ortalamanın %2'den fazla altına indiğinde verilir ve diğerlerinden önce gelir. Skor+trend+RSI koşullarının detaylı tablosu için bkz. Bölüm 3.2.                                                                                                                                          |
 
 # 16. Sıkça Sorulan Sorular
 
