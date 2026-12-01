@@ -96,9 +96,11 @@ def test_db_hatasinda_df_doner():
 def test_sinyal_etiketi():
     row = pd.Series({"Piyasa_Tedbiri": "KAP DİKKAT"})
     ok(U.get_signal_row(row, 90, 50, "YUKSELIS") == ("KAP DİKKAT", "sig-kap-orta"), "tedbir etiketi onceliklidir")
-    ok(U.get_signal_row(pd.Series({"Veri_Sinirli": True}), 90, 50, "YUKSELIS") == ("TUT İZLE", "sig-t"), "sinirli: AL -> TUT IZLE")
-    ok(U.get_signal_row(pd.Series({"Veri_Sinirli": False}), 90, 50, "YUKSELIS")[0] == "GÜÇLÜ AL", "sinirsiz: GUCLU AL")
-    ok(U.get_signal_row(None, 70, 50, "YUKSELIS")[0] == "KADEMELİ AL", "satir yoksa saf get_signal")
+    # v2.0.7.448: AL = Trend-Risk uygunlugu
+    ok(U.get_signal_row(pd.Series({"Veri_Sinirli": True, "SMA60_Alti": False, "Ret3M": 5.0}), 90, 50, "YUKSELIS") == ("TUT İZLE", "sig-t"), "sinirli: AL -> TUT IZLE")
+    ok(U.get_signal_row(pd.Series({"Veri_Sinirli": False, "SMA60_Alti": False, "Ret3M": 5.0}), 90, 50, "YUKSELIS")[0] == "AL", "sinirsiz + uygun: AL")
+    ok(U.get_signal_row(pd.Series({"Veri_Sinirli": False}), 90, 50, "YUKSELIS")[0] == "TUT İZLE", "gostergesi olmayan satir: skor yuksek olsa da TUT IZLE")
+    ok(U.get_signal_row(None, 70, 50, "YUKSELIS")[0] == "TUT İZLE", "satir yoksa AL verilemez")
     # app.py'deki SIG_COLORS ile ayni renkler (tek kaynak sapmasin)
     src = open("app.py", encoding="utf-8").read()
     for n in ast.parse(src).body:
@@ -116,15 +118,16 @@ def test_eposta_etiketleri():
         d = U.uyari_katmanini_uygula(_df())
     finally:
         _geri(db, orj)
+    d["SMA60_Alti"], d["Ret3M"] = False, 5.0   # v2.0.7.448: AL = Trend-Risk uygunlugu
     def et(t):
         r = E._satir_bul(d, t, "BIST")
         return E._sinyal_ve_renk(r, E._optima_score(r) if E._optima_score(r) else 0.0)[0]
-    ok(et("AAA") == "GÜÇLÜ AL", "etiketsiz hisse: e-postanin mevcut eslemesi")
+    ok(et("AAA") == "AL", "etiketsiz, Trend-Risk'e uygun hisse: AL")
     ok(et("KAPA") == "KAP UYARISI", "KAP UYARISI e-postada gorunur (skor 0 olsa da)")
     ok(et("KAPO") == "KAP DİKKAT", "KAP DIKKAT e-postada gorunur")
     ok(et("YENI") == "TUT İZLE", "sinirli veri: e-postada AL yok")
-    ok(et("TDBR") not in ("GÜÇLÜ AL", "KADEMELİ AL", "SAT", "—"), "tedbir etiketi e-postada")
-    ok(E._sinyal_ve_renk(None, 85.0)[0] == "GÜÇLÜ AL", "satir yoksa eski davranis")
+    ok(et("TDBR") not in ("AL", "GÜÇLÜ AL", "KADEMELİ AL", "SAT", "TUT İZLE", "—"), "tedbir etiketi e-postada")
+    ok(E._sinyal_ve_renk(None, 85.0)[0] == "TUT İZLE", "satir yoksa AL verilemez (v2.0.7.448)")
     ok(E._satir_bul(d, "FON1", "BIST") is None and E._satir_bul(d, "FON1", "TEFAS") is not None, "kategori eslesmesi")
     # portfoy bolumu: tedbirli pozisyon etiketle, veri-yok pozisyon "—"
     html = E._build_portfolio_section(

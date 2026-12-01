@@ -650,6 +650,14 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   işlemi bozdu, uygulama açılmadı (InFailedSqlTransaction). `%s` +
   SAVEPOINT ile düzeltildi. Kural: init_db'de `c` ham psycopg2 imlecidir;
   hata verebilecek komut SAVEPOINT içinde olmalı.
+- **v2.0.7.448 — Sinyal Trend-Risk'ten:** `scoring.get_signal(score, rsi,
+  trend, ma20_oran, trend_uygun)` → SAT (`sat_mi`) / AL
+  (`trend_risk_uygun_mu`: `SMA60_Alti` False, `Ret3M` > 0, kriptoda
+  `TR_HARIC_KRIPTO` hariç) / TUT İZLE. Satırdan:
+  `uyari_katmani.satir_trend_uygun`. Optima skoru etiketi belirlemez;
+  GÜÇLÜ AL / KADEMELİ AL kaldırıldı (`_AL_ETIKETLERI` geriye uyum için
+  ikisini de tanır). Uygunluk kuralı tek yerde (scoring); bütçe
+  optimizasyonu da onu çağırır.
 
 ### Ağustos–Eylül 2026 (v2.0.7.100 – v2.0.7.292) — Beklenti Modu, Kaynak Çeşitlendirme, İnteraktif Grafikler
 

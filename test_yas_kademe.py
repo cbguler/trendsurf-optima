@@ -183,17 +183,19 @@ def test_katman_skor_ve_bayrak():
     ok(not any(bool(sn[t]) for t in ("K1", "K2", "K3", "B1", "B2", "B3", "T1", "T2", "T3", "TB", "KB", "KN", "DV")),
        "1 yildan buyuklerde bayrak (AL siniri) yok")
     ok(list(d.loc[["K0", "K1", "K2", "K3", "T1", "KB"], "Yas_Kesinti"]) == [30, 20, 10, 0, 20, 0], "Yas_Kesinti yuzdesi")
-    ok(U.get_signal_row(d.loc["K0"], 90, 50, "YUKSELIS") == ("TUT İZLE", "sig-t"), "genc kripto: AL -> TUT IZLE")
-    ok(U.get_signal_row(d.loc["K1"], 90, 50, "YUKSELIS")[0] == "GÜÇLÜ AL", "1-2 yil: AL siniri yok (yalniz skor eksilir)")
+    _uy = lambda r: pd.concat([r, pd.Series({"SMA60_Alti": False, "Ret3M": 5.0})])   # v2.0.7.448
+    ok(U.get_signal_row(_uy(d.loc["K0"]), 90, 50, "YUKSELIS") == ("TUT İZLE", "sig-t"), "genc kripto: AL -> TUT IZLE")
+    ok(U.get_signal_row(_uy(d.loc["K1"]), 90, 50, "YUKSELIS")[0] == "AL", "1-2 yil: AL siniri yok (yalniz skor eksilir)")
 
 
 def test_sinyal_skoru_izler():
-    # skor 80 olan 1-2 yillik varlik 64'e iner: GUCLU AL (>=80) yerine KADEMELI AL (>=60) etiketi
+    # v2.0.7.448: sinyal artik skordan degil Trend-Risk kuralindan; eksilen skor sinyali DEGISTIRMEZ
     d = _uygula(_df()).set_index("Ticker")
-    lbl, _ = U.get_signal_row(d.loc["K1"], d.loc["K1", "Optima_Skor"], 50, "YUKSELIS")
-    ok(lbl == "KADEMELİ AL", f"eksilen skor sinyali de dusurur ({lbl})")
-    lbl3, _ = U.get_signal_row(d.loc["K3"], d.loc["K3", "Optima_Skor"], 50, "YUKSELIS")
-    ok(lbl3 == "GÜÇLÜ AL", "3 yil+ varlik degismez")
+    _uy = lambda r: pd.concat([r, pd.Series({"SMA60_Alti": False, "Ret3M": 5.0})])
+    lbl, _ = U.get_signal_row(_uy(d.loc["K1"]), d.loc["K1", "Optima_Skor"], 50, "YUKSELIS")
+    ok(lbl == "AL", f"1-2 yillik uygun varlik: skor eksilse de AL ({lbl})")
+    lbl3, _ = U.get_signal_row(_uy(d.loc["K3"]), d.loc["K3", "Optima_Skor"], 50, "YUKSELIS")
+    ok(lbl3 == "AL", "3 yil+ uygun varlik: AL")
 
 
 def test_ikinci_uygulama_cifte_islemez():

@@ -39,6 +39,7 @@ from scoring import dusus_trendinde_mi as _dusus_trendinde_mi
 from scoring import akis_degeri as _akis_degeri
 from scoring import sat_mi as _sat_mi   # v2.0.7.444: tek SAT sinyali
 from scoring import _bool_veya_none as _bool_veya_none
+from scoring import trend_risk_uygun_mu as _trend_risk_uygun_mu, TR_HARIC_KRIPTO as _TR_HARIC_KRIPTO   # v2.0.7.448
 
 STRATEJILER = ("trend_risk", "kuresel", "kategori_guvenceli")
 VARSAYILAN_STRATEJI = "trend_risk"   # v2.0.7.445
@@ -262,10 +263,8 @@ def yer_sayilari(risk_weights: dict, max_assets: int) -> dict:
     return yer
 
 
-# Kripto diliminde Trend-Risk adayi olamayanlar: fiyati dolara/avroya ya da altina bagli tokenler. TL'nin deger
-# kaybi bunlarin 3 aylik getirisini pozitif, volatilitesini dusuk gosterir; geri testte fiilen dolar tutmak demekti.
-TR_HARIC_KRIPTO = frozenset({"USDT", "USDC", "DAI", "FDUSD", "TUSD", "BUSD", "USDP", "PYUSD", "USDE", "USDD",
-                             "EURC", "EURT", "EURI", "PAXG", "XAUT"})
+# v2.0.7.448: TR_HARIC_KRIPTO ve uygunluk kurali scoring.py'ye tasindi (AL sinyali de ayni kurali kullanir)
+TR_HARIC_KRIPTO = _TR_HARIC_KRIPTO
 
 
 def _sayi(x):
@@ -280,12 +279,8 @@ def _trend_risk_uygun(df_c: pd.DataFrame, cat: str) -> pd.DataFrame:
     """Fiyat 60 gunluk ortalamanin ustunde (SMA60_Alti False) VE Ret3M > 0. Gosterge bilinmiyorsa aday degil."""
     if df_c.empty or not {"SMA60_Alti", "Ret3M"} <= set(df_c.columns):
         return df_c.iloc[0:0]
-    alti = df_c["SMA60_Alti"].map(_bool_veya_none)
-    r3 = df_c["Ret3M"].map(_sayi)
-    m = (alti == False) & r3.map(lambda v: v is not None and v > 0)   # noqa: E712 (None != False)
-    if cat == "KRIPTO":
-        m &= ~df_c["Ticker"].astype(str).str.upper().isin(TR_HARIC_KRIPTO)
-    return df_c[m.astype(bool)]
+    m = [_trend_risk_uygun_mu(a, r, cat, t) for a, r, t in zip(df_c["SMA60_Alti"], df_c["Ret3M"], df_c["Ticker"])]
+    return df_c[pd.Series(m, index=df_c.index, dtype=bool)]
 
 
 def _risk_basina_getiri(df_c: pd.DataFrame, vol_taban: float = 1.0) -> pd.Series:

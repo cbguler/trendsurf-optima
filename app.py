@@ -2075,7 +2075,7 @@ def live_optima_score(row, period="1mo"):
 
 def _sinyal_renk_stil(v):
     """v2.0.7.31/32 - Sinyal metnine gore renk dondurur (Bahri'nin talebi):
-    GUCLU AL koyu yesil, KADEMELI AL acik yesil, TUT IZLE sari,
+    AL yesil (v2.0.7.448: Trend-Risk; eski GUCLU AL koyu / KADEMELI AL acik yesil), TUT IZLE sari,
     SAT kirmizi (v2.0.7.444: tek SAT). Sadece YAZI RENGI + kalin -
     v2.0.7.32'de arkaplan/hucre dolgusu kaldirildi (Bahri: 'sadece
     yazinin rengi degissin, hucre komple degismesin'). clickable_table()
@@ -2092,7 +2092,7 @@ def _sinyal_renk_stil(v):
         return "color: #8e1b10; font-weight: 700;"
     elif "KAP D" in v and "KKAT" in v:
         return "color: #9a5b00; font-weight: 700;"
-    if "GÜÇLÜ AL" in v or "GUCLU AL" in v:
+    if v.strip() == "AL" or "GÜÇLÜ AL" in v or "GUCLU AL" in v:   # v2.0.7.448: tek AL (Trend-Risk)
         return "color: #1b8a4a; font-weight: 700;"
     elif "KADEMELİ AL" in v or "KADEMELI AL" in v:
         return "color: #66bb6a; font-weight: 700;"
@@ -6650,8 +6650,9 @@ if page=="Ana Sayfa":
             "**Trend-Risk:** fiyatı 60 günlük ortalamanın üstünde ve 3 aylık getirisi pozitif varlıklar, kendi "
             "kategorisinde 3 aylık getiri / volatilite (risk başına getiri) sırasına göre seçilir; her varlığa eşit "
             "bütçe ayrılır. **Trend-Risk Puanı** bu sıranın kategori içindeki yüzdeliğidir (en iyi 100). "
+            "**Sinyal** aynı kuraldan gelir (AL: uygun; SAT: fiyat 20 günlük ortalamanın %2'den fazla altında). "
             "**Optima Skoru** = RSI Zonu (25%) + Momentum/Getiri (35%) + Volatilite (15%) + Temel Analiz (25%); "
-            "sinyal etiketine bilgi olarak devam eder. **Yatırım tavsiyesi değildir.**"
+            "bilgi olarak gösterilir. **Yatırım tavsiyesi değildir.**"
         )
     else:
         st.caption(

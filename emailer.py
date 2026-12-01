@@ -176,16 +176,18 @@ def _sinyal_ve_renk(row, skor: float):
         if t:
             return t, SINYAL_RENK.get(TEDBIR_SINIF[t], "#444444")
         # v2.0.7.444: tek SAT sinyali - fiyat 20 gunluk ortalamanin %2'den fazla altindaysa SAT (uygulamayla ayni)
-        from uyari_katmani import satir_ma20_orani
-        from scoring import sat_mi, SAT_ETIKET
+        # v2.0.7.448: sinyal uygulamayla AYNI kuraldan (Trend-Risk): SAT -> AL (uygun) -> TUT IZLE
+        from uyari_katmani import satir_ma20_orani, satir_trend_uygun
+        from scoring import sat_mi, SAT_ETIKET, AL_ETIKET, TUT_ETIKET
         if sat_mi(satir_ma20_orani(row)):
             return SAT_ETIKET, "#b71c1c"
-        lbl, renk = _sig_lbl(skor), _sig_color(skor)
-        if veri_sinirli_mi(row) and lbl in ("GÜÇLÜ AL", "KADEMELİ AL"):
+        lbl = AL_ETIKET if satir_trend_uygun(row) else TUT_ETIKET
+        renk = "#00732f" if lbl == AL_ETIKET else "#8a5e00"
+        if veri_sinirli_mi(row) and lbl == AL_ETIKET:
             return "TUT İZLE", _sig_color(40.0)
         return lbl, renk
     except Exception:
-        return _sig_lbl(skor), _sig_color(skor)
+        return "TUT İZLE", _sig_color(40.0)   # v2.0.7.448: kural uygulanamazsa notr
 
 
 def _th(text, align="left", width=None):
@@ -576,6 +578,7 @@ def _email_sig(sig: str) -> str:
     <br> ile alt alta yazilarak sigdirilir.
     """
     mapping = {
+        "AL":          "Al",          # v2.0.7.448
         "GÜÇLÜ AL":    "Güçlü<br>Al",
         "KADEMELİ AL": "Kademeli<br>Al",
         "TUT İZLE":    "Tut<br>İzle",
