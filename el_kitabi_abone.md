@@ -479,7 +479,11 @@ muhasebe katmanı da içerir (bkz. Bölüm 4.4).
     görünmez.
 
 4.  Birim Türü otomatik seçilir: BIST hisseleri → Lot, gram altın/gümüş
-    → Gram, diğerleri (kripto, döviz, fon) → Adet.
+    → Gram, fonlar → Pay, döviz kurları → kendi para birimi (USD/TRY →
+    USD, EUR/TRY → EUR), diğerleri (kripto vb.) → Adet. İstediğiniz birim
+    listede yoksa **"Elle gir..."** seçeneğini seçip birim adını yazın
+    (en fazla 12 karakter). Elle girdiğiniz birim, pozisyonu sonradan
+    düzeltirken de korunur (v2.0.7.446).
 
 5.  Adet/Miktar, Alış Fiyatı (TL) ve Alış Tarihi girin.
 
@@ -508,7 +512,7 @@ sıfır).</p></td>
 | Ticker       | Varlık sembolü                        |
 | Kategori     | BIST / TEFAS / Döviz / Maden / Kripto |
 | Adet         | Sahip olduğunuz miktar. En az 2, en çok 8 ondalık gösterilir; 0,0024 BTC gibi küçük miktarlar tam görünür (v2.0.7.443) |
-| Birim        | Lot / Gram / Adet                     |
+| Birim        | Lot / Gram / Pay / Adet / USD gibi kendi girdiğiniz birim |
 | Alış Fiyatı  | Birim başına alış maliyetiniz. Ondalık sayısı fiyatın büyüklüğüne göre değişir: 1.000 ve üstü 2, 10-1.000 arası 4, 10'un altı 6 ondalık |
 | Güncel Fiyat | Canlı veriden anlık fiyat (Alış Fiyatı ile aynı ondalık kuralı) |
 | Toplam Değer | Adet × Güncel Fiyat                   |

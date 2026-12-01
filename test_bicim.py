@@ -36,5 +36,20 @@ esit("10 alti", fiyat_tr(9.99), "9,990000")
 esit("None fiyat", fiyat_tr(None), "")
 esit("ondalik None", fiyat_ondalik(None), 2)
 
+# v2.0.7.446 - birim secimi
+from bicim import birim_temizle, birim_secenekleri, doviz_birimi, ELLE_GIR, BIRIMLER
+esit("doviz birimi USDTRY", doviz_birimi("USDTRY"), "USD")
+esit("doviz birimi kucuk harf", doviz_birimi("eurtry"), "EUR")
+esit("doviz olmayan", doviz_birimi("THYAO"), "")
+esit("birim temizle bosluk", birim_temizle("  Kilo   gram "), "Kilo gram")
+esit("birim temizle 12 karakter", birim_temizle("Cokuzunbirimadi"), "Cokuzunbirim")
+esit("birim temizle html", birim_temizle("<b>USD</b>"), "bUSD/b")
+esit("birim temizle None", birim_temizle(None), "")
+esit("secenekler standart", birim_secenekleri("Lot"), BIRIMLER + [ELLE_GIR])
+esit("secenekler kayitli USD basa", birim_secenekleri("USD")[:2], ["USD", "Adet"])
+esit("secenekler eski Diger korunur", birim_secenekleri("Diğer")[0], "Diğer")
+esit("secenekler son eleman elle gir", birim_secenekleri(None)[-1], ELLE_GIR)
+esit("Elle gir metni birim olamaz", birim_secenekleri(ELLE_GIR).count(ELLE_GIR), 1)
+
 print(f"\n{sum(SONUC)}/{len(SONUC)} TAMAM")
 assert all(SONUC)

@@ -580,9 +580,12 @@ def _init_db_bir_kez():
     # etmez; bu yuzden BIR KEZ tum 'kuresel' kayitlari 'trend_risk'e gecirilir (isaret: uygulama_anahtar
     # 'goc_v2_0_7_445_trend_risk'). Sonradan 'kuresel'i elle secen kullanicinin tercihi bir daha degismez.
     # 'kategori_guvenceli' secmis olanlara dokunulmaz.
+    c.execute("SAVEPOINT strateji_varsayilan")   # v2.0.7.447: hata islemi bozmasin
     try:
         c.execute("ALTER TABLE users ALTER COLUMN portfoy_dagilim_stratejisi SET DEFAULT 'trend_risk'")
+        c.execute("RELEASE SAVEPOINT strateji_varsayilan")
     except Exception as e:
+        c.execute("ROLLBACK TO SAVEPOINT strateji_varsayilan")
         print(f"[db] users strateji varsayilani hatasi: {e}", file=sys.stderr)
 
     # v2.0.7.355 (3 Ekim 2026, Bahri'nin bulgusu - e-posta 20.000 TL/Orta/10
@@ -1113,16 +1116,24 @@ def _init_db_bir_kez():
     )""")
 
     # v2.0.7.445: Trend-Risk'e TEK SEFERLIK gecis (gerekce users sutunu notunda; isaret bu tabloda tutulur)
+    # v2.0.7.447 DUZELTME: `c` burada DOGRUDAN psycopg2 imleci - yer tutucu %s olmali ('?' degil) ve sonuc
+    # c.fetchone() ile okunur. 445'te '?' kullanildigi icin SELECT sozdizimi hatasi verdi, hata yakalandi ama
+    # PostgreSQL islemi "aborted" kaldi ve bir sonraki komut (faiz_arsiv) InFailedSqlTransaction ile dustu,
+    # uygulama acilmadi. Artik gecis kendi SAVEPOINT'inde: herhangi bir hatada yalniz gecis geri alinir.
+    c.execute("SAVEPOINT goc_v2_0_7_445")
     try:
-        _goc = c.execute("SELECT deger FROM uygulama_anahtar WHERE ad=?",
-                         ("goc_v2_0_7_445_trend_risk",)).fetchone()
-        if not _goc:
+        c.execute("SELECT deger FROM uygulama_anahtar WHERE ad=%s", ("goc_v2_0_7_445_trend_risk",))
+        if c.fetchone() is None:
             c.execute("UPDATE users SET portfoy_dagilim_stratejisi='trend_risk' "
                       "WHERE portfoy_dagilim_stratejisi='kuresel'")
-            c.execute("INSERT INTO uygulama_anahtar (ad, deger) VALUES (?, ?) ON CONFLICT DO NOTHING",
+            _n_goc = c.rowcount
+            c.execute("INSERT INTO uygulama_anahtar (ad, deger) VALUES (%s, %s) ON CONFLICT DO NOTHING",
                       ("goc_v2_0_7_445_trend_risk", "tamam"))
-            print("[db] v2.0.7.445: 'kuresel' strateji kayitlari bir kez 'trend_risk'e gecirildi")
+            print(f"[db] v2.0.7.445: {_n_goc} 'kuresel' strateji kaydi bir kez 'trend_risk'e gecirildi",
+                  file=sys.stderr)
+        c.execute("RELEASE SAVEPOINT goc_v2_0_7_445")
     except Exception as e:
+        c.execute("ROLLBACK TO SAVEPOINT goc_v2_0_7_445")
         print(f"[db] v2.0.7.445 strateji gecisi atlandi: {e}", file=sys.stderr)
 
     # v2.0.7.407 (11 Ekim 2026, Bahri'nin talebi): Getiri Kiyaslamasi'ndaki Mevduat/Tahvil/Repo oranlarinin GUNLUK

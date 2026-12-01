@@ -53,3 +53,36 @@ def fiyat_tr(val) -> str:
     if f is None:
         return ""
     return _tr(f, fiyat_ondalik(f))
+
+
+# v2.0.7.446 (1 Aralik 2026, Bahri'nin talebi): "USDTRY birimi icin girecegim bir birim bulamadigim icin Adet
+# yaziyor ... birim tablosunda bulunamiyorsa elle giris secenegi". Portfoy birim secimi icin saf yardimcilar.
+BIRIMLER = ["Adet", "Pay", "Gram", "Lot", "Ons", "Varil", "Ton", "kg", "m²"]
+ELLE_GIR = "Elle gir..."
+BIRIM_EN_UZUN = 12
+
+
+def birim_temizle(metin) -> str:
+    """Elle girilen birim: bastaki/sondaki bosluk atilir, ic bosluklar teke iner, en fazla 12 karakter;
+    HTML/ozel karakter (<>&\"') atilir. Bos kalirsa ''."""
+    s = " ".join(str(metin or "").split())
+    s = "".join(ch for ch in s if ch not in '<>&"\'')
+    return s[:BIRIM_EN_UZUN].strip()
+
+
+def birim_secenekleri(mevcut=None) -> list:
+    """Secim listesi: standart birimler; kayitli/varsayilan birim listede yoksa (orn. 'USD', eski 'Diğer') basa
+    eklenir ki duzeltme formu onu 'Adet'e cevirmesin; en sonda 'Elle gir...'."""
+    liste = list(BIRIMLER)
+    m = birim_temizle(mevcut)
+    if m and m not in liste and m != ELLE_GIR:
+        liste.insert(0, m)
+    return liste + [ELLE_GIR]
+
+
+def doviz_birimi(ticker) -> str:
+    """Doviz kurunun birimi kendi para birimidir: USDTRY -> USD, EURTRY -> EUR. Bulunamazsa ''."""
+    t = str(ticker or "").upper().strip()
+    if len(t) == 6 and t.endswith("TRY") and t[:3].isalpha():
+        return t[:3]
+    return ""
