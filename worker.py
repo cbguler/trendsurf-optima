@@ -803,7 +803,7 @@ def _skor_bileseni_kaydet(kategori, ticker, adj, temel=False, pb=None, pe=None, 
 # Hacim_Dusuyor}. Kural (goreli, hacimsiz) portfoy_optimizasyon'da; Hacim_Dusuyor yalnizca kayit icin yazilir. Her kategorinin cekim kodu kendi gecmis serisinden doldurur; build() CSV'ye yazmadan hemen once
 # satirlara isler. Hesaplanamayan varlikta kolonlar BOS kalir (kural o varlikta uygulanmaz, bilinmeyen veri ile elenmez).
 TREND_GOSTERGE = {}
-TREND_KOLONLARI = ("SMA60_Alti", "Ret3M", "Hacim_Dusuyor")
+TREND_KOLONLARI = ("SMA60_Alti", "Ret3M", "Hacim_Dusuyor", "MA20_Oran")   # v2.0.7.444: MA20_Oran (tek SAT sinyali)
 
 
 def _trend_kaydet(kategori, ticker, close, volume=None):

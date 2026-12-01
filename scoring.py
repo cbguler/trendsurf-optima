@@ -285,17 +285,33 @@ def _akis_ekle(skor, akis):
     return max(0.0, min(100.0, round(float(skor) + p, 1)))
 
 
-def get_signal(score, rsi, trend):
-    """v2.0.7.68 - KRITIK DUZELTME (Bahri'nin bulgusu, CNYTRY ornegi):
-    onceki halde skor<40 oldugunda trend/RSI NE OLURSA OLSUN kosulsuz
-    "NET SAT" veriliyordu - diger tum esikler (40/60/80) trend/RSI
-    kontrolu yaparken bu en alttaki esik hicbir kontrol yapmiyordu.
-    Artik bu esik de digerleriyle TUTARLI: trend hala YUKSELIS ise
-    "TUT IZLE" (temkinli), sadece trend de DUSUS/zayifsa "NET SAT"."""
+# v2.0.7.444 (1 Aralik 2026, Bahri'nin karari, geri testlerle secildi): TEK SAT SINYALI. Fiyat 20 gunluk
+# ortalamanin %2'den fazla altina inerse (son fiyat / MA20 < 0,98) sinyal SAT olur; skor ne olursa olsun once gelir.
+# KADEMELI SAT ve NET SAT kaldirildi. Oran bilinmiyorsa (20 gunden az veri) SAT verilmez.
+SAT_MA20_ORAN = 0.98
+SAT_ETIKET, SAT_SINIF = "SAT", "sig-n"
+
+
+def sat_mi(ma20_oran) -> bool:
+    """Son fiyat / 20 gunluk ortalama < 0,98 mi? Bilinmeyen (None/NaN/metin) -> False."""
+    try:
+        f = float(ma20_oran)
+    except (TypeError, ValueError):
+        return False
+    if f != f or f <= 0:
+        return False
+    return f < SAT_MA20_ORAN
+
+
+def get_signal(score, rsi, trend, ma20_oran=None):
+    """Etiketler: GUCLU AL (skor >= 80), KADEMELI AL (>= 60), TUT IZLE, SAT.
+    v2.0.7.444: SAT yalniz fiyat/MA20 oranina baglidir ve her seyden once gelir; skoru dusuk ama fiyati
+    ortalamanin %2 altina inmemis varlik TUT IZLE olur (eskiden skor < 40 + dusus trendi NET SAT idi)."""
+    if sat_mi(ma20_oran):
+        return SAT_ETIKET, SAT_SINIF
     if score >= 80: lbl, cls = ("GÜÇLÜ AL", "sig-g") if trend == "YUKSELIS" and 35 <= rsi <= 65 else ("KADEMELİ AL", "sig-k")
     elif score >= 60: lbl, cls = ("KADEMELİ AL", "sig-k") if (trend == "YUKSELIS" or 35 <= rsi <= 65) else ("TUT İZLE", "sig-t")
-    elif score >= 40: lbl, cls = ("KADEMELİ SAT", "sig-s") if trend == "DUSUS" and rsi > 70 else ("TUT İZLE", "sig-t")
-    else: lbl, cls = ("TUT İZLE", "sig-t") if trend == "YUKSELIS" else ("NET SAT", "sig-n")
+    else: lbl, cls = ("TUT İZLE", "sig-t")
     return lbl, cls
 
 
@@ -484,7 +500,8 @@ def _seri_temizle(s):
 def trend_gostergeleri(close, volume=None, bugun=None) -> dict:
     """Kapanis (ve varsa hacim) serisinden dusus trendi kuralinin uc girdisini hesaplar.
 
-    Doner: {"SMA60_Alti": bool|None, "Ret3M": float|None, "Hacim_Dusuyor": bool|None}
+    Doner: {"SMA60_Alti": bool|None, "Ret3M": float|None, "Hacim_Dusuyor": bool|None, "MA20_Oran": float|None}
+      MA20_Oran     : v2.0.7.444 - son kapanis / son 20 kapanisin ortalamasi (20 bardan az veri -> None)
       SMA60_Alti    : son kapanis, son 60 kapanisin ortalamasinin altinda mi (60 bardan az veri -> None)
       Ret3M         : 90 takvim gunu onceki (en yakin onceki) kapanisa gore % getiri; seri o kadar geriye
                       uzanmiyorsa en fazla 5 gun kisa pencere kabul edilir, daha kisaysa None. Tarih indeksi
@@ -493,7 +510,7 @@ def trend_gostergeleri(close, volume=None, bugun=None) -> dict:
                       kismi hacim cubugu dislanir (worker ile ayni koruma). Hacim yok/hep 0/20 gunden az -> None.
     """
     import pandas as _pd
-    sonuc = {"SMA60_Alti": None, "Ret3M": None, "Hacim_Dusuyor": None}
+    sonuc = {"SMA60_Alti": None, "Ret3M": None, "Hacim_Dusuyor": None, "MA20_Oran": None}
     s = _seri_temizle(close)
     if s is None:
         return sonuc
@@ -503,6 +520,10 @@ def trend_gostergeleri(close, volume=None, bugun=None) -> dict:
         return sonuc
     if isinstance(s.index, _pd.DatetimeIndex):
         s = s[~s.index.isna()].sort_index()
+    if len(s) >= 20:   # v2.0.7.444: tek SAT sinyali icin son fiyat / 20 gunluk ortalama
+        _m20 = float(s.tail(20).mean())
+        if _m20 > 0:
+            sonuc["MA20_Oran"] = round(float(s.iloc[-1]) / _m20, 4)
     if len(s) >= TREND_SMA_GUN:
         sonuc["SMA60_Alti"] = bool(float(s.iloc[-1]) < float(s.tail(TREND_SMA_GUN).mean()))
     if isinstance(s.index, _pd.DatetimeIndex) and len(s) >= 2:

@@ -231,13 +231,30 @@ def tablo_trendi(row, ret1m):
         return "DUSUS"
 
 
-def get_signal_row(row, score, rsi, trend):
+def satir_ma20_orani(row, yedek=None):
+    """v2.0.7.444: tek SAT sinyalinin girdisi. Once satirdaki MA20_Oran (worker/tefas_client yazar - tablo ve detay
+    ayni sayiyi gorur), yoksa yedek (detay panelinde enrich()'in canli hesabi). Ikisi de yoksa None (SAT verilmez)."""
+    try:
+        v = row.get("MA20_Oran") if row is not None else None
+        f = float(v)
+        if f == f and f > 0:
+            return f
+    except (TypeError, ValueError, AttributeError):
+        pass
+    try:
+        f = float(yedek)
+        return f if (f == f and f > 0) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def get_signal_row(row, score, rsi, trend, ma20_oran=None):
     """get_signal() ile ayni donus (etiket, css sinifi); tedbirli varlikta tedbir etiketi,
-    sinirli veride AL etiketleri TUT IZLE'ye indirilir."""
+    sinirli veride AL etiketleri TUT IZLE'ye indirilir. v2.0.7.444: SAT = fiyat < 0,98 x MA20 (satir_ma20_orani)."""
     t = tedbir_deger(row)
     if t:
         return t, TEDBIR_SINIF[t]
-    lbl, cls = get_signal(score, rsi, trend)
+    lbl, cls = get_signal(score, rsi, trend, satir_ma20_orani(row, ma20_oran))
     return sinyal_sinirla(lbl, cls, veri_sinirli_mi(row))
 
 

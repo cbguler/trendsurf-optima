@@ -776,6 +776,7 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
     df_t[YAS_KADEME_KOLONU] = None           # v2.0.7.415: arsiv yeterliyse asagida 0-3 olur, aksi halde BOS
     df_t[GENC_FON_KOLONU] = None             # v2.0.7.392: arsiv yeterliyse asagida True/False olur, aksi halde BOS (bilinmiyor)
     df_t["SMA60_Alti"] = None                # v2.0.7.440: dusus trendi kurali (60+ NAV gunu varsa True/False, aksi halde BOS)
+    df_t["MA20_Oran"] = None                 # v2.0.7.444: tek SAT sinyali (son NAV / son 20 NAV ortalamasi; 20 gunden az veri -> BOS)
     for _ak in FON_AKIS_KOLONLARI:            # v2.0.7.442: fon para akisi (pay sayisi degisimi), her turda yeniden
         df_t[_ak] = None
 
@@ -818,7 +819,7 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
         d["fiyat"] = pd.to_numeric(d["fiyat"], errors="coerce")
         d = d.dropna(subset=["ticker", "tarih", "fiyat"]).sort_values(["ticker", "tarih"])
 
-        r1, r3, rsi, tarih, volr, sma = {}, {}, {}, {}, {}, {}
+        r1, r3, rsi, tarih, volr, sma, m20 = {}, {}, {}, {}, {}, {}, {}
         for ticker, grp in d.groupby("ticker"):
             s = grp.set_index("tarih")["fiyat"]
             _v = gercek_volatilite(s)             # v2.0.7.391: Ret1M hesaplanamasa bile volatilite bagimsiz
@@ -826,6 +827,8 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
                 volr[ticker] = _v
             if len(s) >= 60:                      # v2.0.7.440: son NAV, son 60 NAV'in ortalamasinin altinda mi
                 sma[ticker] = bool(float(s.iloc[-1]) < float(s.tail(60).mean()))
+            if len(s) >= 20 and float(s.tail(20).mean()) > 0:   # v2.0.7.444: son NAV / son 20 NAV ortalamasi
+                m20[ticker] = round(float(s.iloc[-1]) / float(s.tail(20).mean()), 4)
             if len(s) < 15:                       # RSI(14) icin yeterli veri yok
                 continue
             son = float(s.iloc[-1])
@@ -846,6 +849,7 @@ def gercek_getiri_rsi_guncelle(df_t: pd.DataFrame, derinlik_gun: int = 95, log=p
         df_t.loc[m, "RSI"] = tk.map(rsi).combine_first(df_t.loc[m, "RSI"])
         df_t.loc[m, GETIRI_TARIHI_KOLONU] = tk.map(tarih)
         df_t.loc[m, "SMA60_Alti"] = tk.map(sma)   # v2.0.7.440 (map: bilinmeyen fon NaN -> kural uygulanmaz)
+        df_t.loc[m, "MA20_Oran"] = tk.map(m20)    # v2.0.7.444 (bilinmeyen fon NaN -> SAT verilmez)
         for _ak in FON_AKIS_KOLONLARI:            # v2.0.7.442
             df_t.loc[m, _ak] = tk.map(lambda x, _k=_ak: (akis.get(x) or {}).get(_k))
         if akis:
