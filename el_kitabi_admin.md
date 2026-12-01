@@ -591,7 +591,7 @@ Eğer worker.py'nin yerel çıktısını manuel push etmek gerekirse:
 
 # 8. Versiyon Geçmişi (Özet)
 
-### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.444) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
+### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.451) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
 
 Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
 
@@ -673,6 +673,16 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   işlem verisi" başlığı ve "Fonun TEFAS sayfasını aç" düğmesi gösterir.
   Tasfiyedeki fon yalnız azaldığı için öneri üretmez. Hiçbir şey onaysız
   uygulanmaz.
+- **v2.0.7.451 — Kategori sayfaları Trend-Risk sırasında:**
+  `portfoy_optimizasyon._trend_risk_havuzu` (ön süzgeç + SAT süzgeci +
+  uygunluk + puan) Ana Sayfa ile kategori sayfalarının ortak fonksiyonu;
+  kategori sayfası `trend_risk_puanlari(df_uni, kategori)` ile
+  {Ticker: puan} alır. Sıra: fiyatlı önce; AL, TUT İZLE, SAT, diğer
+  etiketler; grup içinde puan azalan, puansız olanlar Optima Skoru'na
+  göre. Tabloya "Trend-Risk Puanı" ve "3A Getiri %" eklendi. Ana Sayfa'da
+  artan bakiye açıklaması Trend-Risk'te gerçek kuralı söylüyor (tablo
+  sırası). "YAŞ KESİNTİSİ" metnindeki "Sinyal etiketi bu düşük skora göre
+  verilir" cümlesi kaldırıldı (v448'den beri yanlıştı).
 
 ### Ağustos–Eylül 2026 (v2.0.7.100 – v2.0.7.292) — Beklenti Modu, Kaynak Çeşitlendirme, İnteraktif Grafikler
 
