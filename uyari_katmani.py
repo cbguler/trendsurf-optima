@@ -115,7 +115,7 @@ def yas_kesinti_aciklama(row) -> str:
         return ""
     return (f"Görece genç varlık: fiyat geçmişi {k} ile {k + 1} yıl arasında. Kısa geçmiş skorun güvenilirliğini "
             f"azalttığı için Optima Skor %{_yuzde(k)} düşürülmüştür (1 yıl altı %{_yuzde(0)}, 1-2 yıl %{_yuzde(1)}, "
-            f"2-3 yıl %{_yuzde(2)}, 3 yıl ve üzeri kesinti yok). Sinyal etiketi bu düşük skora göre verilir.")
+            f"2-3 yıl %{_yuzde(2)}, 3 yıl ve üzeri kesinti yok).")  # v2.0.7.451: sinyal skordan gelmez (v448), eski cumle kaldirildi
 
 
 # ---------------------------------------------------------------------------------------------------------------

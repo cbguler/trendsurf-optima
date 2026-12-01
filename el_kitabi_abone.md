@@ -373,6 +373,13 @@ unutmayın. Yatırım tavsiyesi değildir.</p></td>
 - Temel Analiz — %25 ağırlık. P/E, beta, temettü verimi (BIST için KAP
   verisi).
 
+v2.0.7.448'den beri Optima Skoru sinyali (AL / SAT / TUT İZLE) ve
+varsayılan Trend-Risk stratejisinin seçimini belirlemez; Trend-Risk'te
+bilgi olarak gösterilir. "Optimal Dağılım" ve "Kategorik Dağılım"
+stratejilerinde seçim hâlâ Optima Skoru'na göre yapılır. Görece genç
+varlıklardaki "YAŞ KESİNTİSİ" yalnız Optima Skoru'nu düşürür, sinyali
+etkilemez (v2.0.7.451).
+
 Skor, uygulama genelinde tek kaynaktan gelir: Ana Sayfa önerileri, BIST
 listesi, Portföyüm ve detay sayfası, aynı varlık için her zaman aynı
 Optima Skoru'nu gösterir. Fırsat Radarı'nın alarm e-postaları da (bkz.
@@ -774,9 +781,29 @@ vermez.</p></td>
 
 # 7. BIST — Türk Hisse Senetleri
 
-Borsa İstanbul'daki 772 hissenin tamamını tek bir tabloda, Optima
-Skoru'na göre sıralı listeler — sayfalama yoktur; en güçlü sinyaller
-her zaman en üsttedir.
+Borsa İstanbul'daki 772 hissenin tamamını tek bir tabloda listeler —
+sayfalama yoktur.
+
+### Kategori Tablolarının Sıralaması (BIST, TEFAS, Döviz, Madenler, Kriptolar)
+
+v2.0.7.451'den beri bütün kategori sayfaları Ana Sayfa ile aynı kuralla,
+**Trend-Risk Puanı**na göre sıralanır:
+
+1. Önce AL sinyalindeki varlıklar, Trend-Risk Puanı en yüksekten
+   başlayarak. Bu yüzden listenin ilk satırları, Ana Sayfa'nın o
+   kategoriden seçtikleriyle aynı sıradadır.
+2. Sonra TUT İZLE, sonra SAT, sonra tedbir/KAP etiketli varlıklar. Bunların
+   Trend-Risk Puanı yoktur; kendi içlerinde Optima Skoru'na göre
+   sıralanırlar.
+3. En altta fiyatı olmayan varlıklar.
+
+Tabloda "Trend-Risk Puanı" ve "3A Getiri %" sütunları da gösterilir. Puan
+Ana Sayfa'nınkiyle aynı hesaptan gelir, iki yerde her zaman aynıdır. Arama
+kutusu puanı değiştirmez; puan her zaman kategorinin tamamına göredir.
+
+Tek fark şu olabilir: Ana Sayfa, bir lotu varlık başına düşen paydan pahalı
+olan varlığı atlayıp sıradakini alır. Böyle bir varlık kategori sayfasında
+üst sırada görünüp Ana Sayfa önerisinde bulunmayabilir.
 
 ## 7.1 Hisse Detayı
 

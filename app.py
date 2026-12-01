@@ -6827,8 +6827,11 @@ if page=="Ana Sayfa":
         col_order = base_cols
         df_opt = df_opt[[c for c in col_order if c in df_opt.columns]]
 
+        # v2.0.7.451: Trend-Risk'te artan bakiye tablo sirasiyla (Trend-Risk Puani) dagitilir, Optima Skoru ile degil
+        _artan_olcut = ("tablodaki sırayla (Trend-Risk Puanı en yüksekten başlayarak) varlıklara"
+                        if _sonuc.get("strateji") == "trend_risk" else "Optima Skoru en yüksek varlıklara")
         st.caption("Tutar = Lot x Emir Fiyatı. Kategori içi eşit bölüşümden artan bakiye, "
-                   "Optima Skoru en yüksek varlıklara ek lot olarak dağıtılarak bütçenin mümkün "
+                   f"{_artan_olcut} ek lot olarak dağıtılarak bütçenin mümkün "
                    "olduğunca tamamı kullanılır. "
                    "Pasif gelir tahmini üstteki özet metriklerde gösterilir — BIST (temettü) ve "
                    "Kripto (staking APY) GERÇEK verilere dayanır; TEFAS, Döviz ve Değerli Maden "
@@ -8389,11 +8392,29 @@ elif page in CAT:
             r, float(r.get("Optima_Skor", 0) or 0), float(r.get("RSI", 50) or 50),
             _tablo_trendi(r, float(r.get("Ret1M", 0) or 0)))[0],
         axis=1)
-    df_page_show = df_cat[["Ticker","Ad","Son_Fiyat","RSI","Ret1M","Optima_Skor"]].copy()
-    df_page_show.insert(5, "Sinyal", _sinyal_hizli_tum.values)
-    df_page_show.columns = ["Ticker","Ad","Son Fiyat","RSI","1A Getiri%","Sinyal","Optima Skor"]
+    # v2.0.7.451 (Bahri'nin bulgusu: Ana Sayfa ile kategori sayfasinin siralamasi farkliydi): kategori sayfasi da
+    # Trend-Risk'e gore siralanir. Puan Ana Sayfa'nin AYNI fonksiyonundan (trend_risk_puanlari) gelir ve TUM
+    # kategori uzerinden hesaplanir (arama kutusu puani degistirmez). Sira: fiyatli once; AL, TUT IZLE, SAT,
+    # diger etiketler (tedbir/KAP); grup icinde Trend-Risk Puani azalan (puani olmayan sonra), sonra Optima Skoru.
+    from portfoy_optimizasyon import trend_risk_puanlari
+    _tr_puan = trend_risk_puanlari(df_uni, cat_code)
+    _grup_sira = {"AL": 0, "TUT İZLE": 1, "SAT": 2}
+    df_cat = df_cat.assign(
+        _sinyal=_sinyal_hizli_tum.values,
+        _trp=df_cat["Ticker"].astype(str).map(_tr_puan),
+        _fiyatli=(pd.to_numeric(df_cat["Son_Fiyat"], errors="coerce").fillna(0) > 0).astype(int))
+    df_cat["_grup"] = df_cat["_sinyal"].map(lambda x: _grup_sira.get(x, 3))
+    df_cat["_trp_yok"] = df_cat["_trp"].isna().astype(int)
+    df_cat = df_cat.sort_values(["_fiyatli", "_grup", "_trp_yok", "_trp", "Optima_Skor", "Ticker"],
+                                ascending=[False, True, True, False, False, True], kind="mergesort")
+    if "Ret3M" not in df_cat.columns:
+        df_cat["Ret3M"] = None
+    df_page_show = df_cat[["Ticker","Ad","Son_Fiyat","_trp","_sinyal","Ret3M","Ret1M","RSI","Optima_Skor"]].copy()
+    df_page_show.columns = ["Ticker","Ad","Son Fiyat","Trend-Risk Puanı","Sinyal","3A Getiri %","1A Getiri%",
+                            "RSI","Optima Skor"]
     df_page_show["Ad"] = df_page_show["Ad"].astype(str).str[:50]
-    st.caption(f"{len(df_cat)} varlik - Optima Skoruna gore sirali")
+    st.caption(f"{len(df_cat)} varlık - Trend-Risk Puanına göre sıralı (önce AL, sonra TUT İZLE, sonra SAT; "
+               "puanı olmayanlar Optima Skoruna göre). Puan Ana Sayfa'daki ile aynıdır.")
     new_sel = clickable_table(df_page_show, key=f"cat_{page}_full", sel_ticker=sel_now)
     if new_sel and new_sel != sel_now:
         st.session_state[f"sel_{page}"] = new_sel

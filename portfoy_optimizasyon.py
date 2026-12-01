@@ -305,20 +305,41 @@ def _para_piyasasi_fonlari(df_uni: pd.DataFrame, sonuc: dict) -> pd.DataFrame:
     return d.sort_values(["_m", "Ticker"], ascending=[False, True], kind="mergesort")
 
 
+def _trend_risk_havuzu(df_uni, cat, sonuc, watchlist_mode=False) -> pd.DataFrame:
+    """Bir kategorinin Trend-Risk aday havuzu: on suzgec + SAT suzgeci + uygunluk; _m (risk basina getiri),
+    _tr (Trend-Risk puani: kategori icinde _m yuzdelik sirasi, 0-100, en iyi 100) ve _skor (Optima) kolonlariyla,
+    _m azalan sirali. v2.0.7.451: Ana Sayfa (_trend_risk) ve kategori sayfalari (trend_risk_puanlari) AYNI
+    fonksiyonu kullanir, puanlar iki yerde birebir aynidir."""
+    df_c = _on_suz(df_uni, cat, sonuc, watchlist_mode)
+    df_c = _sat_suz(df_c, cat, sonuc, watchlist_mode)
+    df_c = _trend_risk_uygun(df_c, cat)
+    if not df_c.empty:
+        df_c = df_c.assign(_m=_risk_basina_getiri(df_c))
+        df_c["_tr"] = (df_c["_m"].rank(method="max", pct=True) * 100).round(1)
+        df_c["_skor"] = df_c.apply(_skor_hesapla, axis=1)
+        df_c = df_c.sort_values(["_m", "Ticker"], ascending=[False, True], kind="mergesort")
+    return df_c
+
+
+def trend_risk_puanlari(df_uni: pd.DataFrame, cat: str) -> dict:
+    """v2.0.7.451: kategori sayfasi icin {Ticker: Trend-Risk puani}. Yalniz Ana Sayfa'nin aday havuzundaki
+    varliklarin puani vardir (digerleri sozlukte yoktur). Hesap Ana Sayfa ile ayni (_trend_risk_havuzu)."""
+    try:
+        d = _trend_risk_havuzu(df_uni, cat, {"uyarilar": [], "sat_elenen": {}, "havuz_sayilari": {}}, False)
+    except Exception:
+        return {}
+    if d.empty:
+        return {}
+    d = d.drop_duplicates("Ticker", keep="first")
+    return {str(t): float(v) for t, v in zip(d["Ticker"], d["_tr"]) if _sayi(v) is not None}
+
+
 def _trend_risk(df_uni, budget, risk_weights, max_assets, sonuc, watchlist_mode):
     yer = yer_sayilari(risk_weights, max_assets)
     sonuc["yer_sayilari"] = dict(yer)
     havuz = {}
     for cat, n in yer.items():
-        df_c = _on_suz(df_uni, cat, sonuc, watchlist_mode)
-        df_c = _sat_suz(df_c, cat, sonuc, watchlist_mode)
-        df_c = _trend_risk_uygun(df_c, cat)
-        if not df_c.empty:
-            df_c = df_c.assign(_m=_risk_basina_getiri(df_c))
-            # Trend-Risk puani: kategori icinde risk basina getiri yuzdelik sirasi (0-100, en iyi 100)
-            df_c["_tr"] = (df_c["_m"].rank(method="max", pct=True) * 100).round(1)
-            df_c["_skor"] = df_c.apply(_skor_hesapla, axis=1)
-            df_c = df_c.sort_values(["_m", "Ticker"], ascending=[False, True], kind="mergesort")
+        df_c = _trend_risk_havuzu(df_uni, cat, sonuc, watchlist_mode)
         sonuc["havuz_sayilari"][cat] = int(len(df_c))
         havuz[cat] = df_c
 
