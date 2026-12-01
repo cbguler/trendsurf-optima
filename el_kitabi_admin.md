@@ -662,6 +662,17 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   dalında çubuk yüksekliği `abs(Net_Akis)`, renk mavi (#3b7dd8) giriş /
   lacivert (#1b2a4a) çıkış (hacim paletiyle aynı); işaretli tutar
   hover'da. Eksen 0'dan başlar, başlık "Para akışı (TL)".
+- **v2.0.7.450 — Kapalı fon açılış tespiti:** SPK'ya göre (6 Kasım 2026)
+  kapatılan fonların açılışına portföy şirketi karar verir ve bu SPK
+  bülteninde yayımlanmaz. `fon_acilis.py`: akşam TEFAS güncellemesi her
+  fon için son 5 işlem gününün hareketini CSV'ye yazar
+  (`Pay_Hareket_5G`, `Pay_Artis_5G`); "İŞLEME KAPALI" kuralı olan bir fonda
+  en az 2 gün değişim ve en az bir artış (yeni para) varsa onay kuyruğuna
+  `TEFAS_AKIS` kaynaklı KALDIRMA / KISMI_KALDIRMA önerisi yazılır
+  (`update_tefas_evening.py`). Onay penceresi kaynak türüne göre "TEFAS
+  işlem verisi" başlığı ve "Fonun TEFAS sayfasını aç" düğmesi gösterir.
+  Tasfiyedeki fon yalnız azaldığı için öneri üretmez. Hiçbir şey onaysız
+  uygulanmaz.
 
 ### Ağustos–Eylül 2026 (v2.0.7.100 – v2.0.7.292) — Beklenti Modu, Kaynak Çeşitlendirme, İnteraktif Grafikler
 

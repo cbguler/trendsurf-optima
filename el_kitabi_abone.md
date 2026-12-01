@@ -204,7 +204,10 @@ gösterilmiştir:
 </table>
 
 Tedbirli, KAP uyarılı ve işlem görmeyen varlıklarda sinyal yerine o
-etiket görünür. Geçmiş verisi kısa (1 yıldan genç) varlıklarda AL yerine
+etiket görünür. SPK kararıyla kapatılan bir fon yeniden işleme açıldığında
+(açılışa portföy şirketi karar verir), sistem bunu TEFAS'taki pay ve
+yatırımcı sayısı hareketinden fark eder ve yöneticinin onayından sonra
+"İŞLEME KAPALI" etiketi kalkar (v2.0.7.450). Geçmiş verisi kısa (1 yıldan genç) varlıklarda AL yerine
 TUT İZLE gösterilir. Optima Skoru tablolarda bilgi olarak gösterilmeye
 devam eder; sinyali belirlemez. Eski GÜÇLÜ AL, KADEMELİ AL, KADEMELİ SAT
 ve NET SAT etiketleri kaldırılmıştır.
