@@ -18,6 +18,10 @@ pytefas>=0.2.0
 beautifulsoup4>=4.12.0
 bcrypt>=4.0.0
 Pillow
+# v2.0.7.452 (3 Aralik 2026): PyPI tradingview-screener'i sunmuyor (404); borsapy her surumde ona bagimli ve
+# acilista import ediyor -> Streamlit Cloud "Error installing requirements". Uygulama TradingView taramasini
+# kullanmadigi icin repodaki yer tutucu (vendor/tradingview_screener_stub, bkz. __init__.py) kurulur.
+./vendor/tradingview_screener-3.0.0+tso-py3-none-any.whl
 borsapy>=0.10.0
 # v2.0.7.3 (10 Temmuz 2026): SEGFAULT SABITLEMELERI.
 # Asil suclu: pyarrow 25.0.0 (10 Temmuz'da cikti) - Streamlit'in

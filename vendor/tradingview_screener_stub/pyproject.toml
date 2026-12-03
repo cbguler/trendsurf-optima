@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tradingview-screener"
+version = "3.0.0+tso"
+description = "TrendSurf Optima yer tutucusu: borsapy importunu karsilar, tarama icermez (bkz. __init__.py)"
+requires-python = ">=3.9"
+
+[tool.setuptools]
+packages = ["tradingview_screener"]

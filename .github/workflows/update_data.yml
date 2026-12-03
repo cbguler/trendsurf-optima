@@ -60,7 +60,7 @@ jobs:
       - name: Bagimliliklari yukle
         run: |
           pip install --upgrade pip --quiet
-          pip install pandas yfinance plotly streamlit requests pytefas \
+          pip install ./vendor/tradingview_screener-3.0.0+tso-py3-none-any.whl pandas yfinance plotly streamlit requests pytefas \
                       bcrypt borsapy websockets==16.0 psycopg2-binary openpyxl \
                       pdfplumber pytesseract --quiet
 
