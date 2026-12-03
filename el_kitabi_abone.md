@@ -636,6 +636,24 @@ Tüm İşlem Geçmişi tablosunda bir kayıt seçtiğinizde:
 
 
 
+## 4.5 Getiri Kıyaslaması ve ENAG Enflasyonu
+
+Portföyüm sayfasındaki getiri kıyaslaması grafiğinde kalın kırmızı çizgi
+**ENAG Enflasyon**'dur (Enflasyon Araştırma Grubu'nun aylık E-TÜFE
+oranlarının bileşik toplamı). Oranlar her ay otomatik alınır: aynı oranı
+en az iki bağımsız haber kaynağı vermeden kaydedilmez, tahmin yazılmaz.
+
+- ENAG verisi **1 Ağustos 2026**'dan itibaren kayıtlıdır (Ağustos %2,24,
+  Eylül %2,10, Ekim %2,68, Kasım %1,74). Çizgi o tarihte %0'dan başlar;
+  daha önceki aylar sıfır sayılmaz, çizgi o döneme hiç çizilmez
+  (v2.0.7.455).
+- Portföyünüzün ilk alışı 1 Ağustos 2026'dan eskiyse "Enflasyona Karşı
+  Performans" satırı "X puan üstünde/altında" demez; iki getiri aynı
+  dönemi kapsamadığı için ENAG'ın 1 Ağustos'tan bugüne değerini ve
+  portföyün ilk alıştan bugüne getirisini ayrı ayrı yazar.
+- Bir ay henüz açıklanmadıysa (ENAG her ayın ilk günlerinde açıklar) o ay
+  çizgiye eklenmez ve grafiğin altında "eksik ay" uyarısı görünür.
+
 # 5. E-Posta ve Uyarı Ayarları
 
 ## 5.1 Günlük Optimizasyon ve Portföy Raporu
