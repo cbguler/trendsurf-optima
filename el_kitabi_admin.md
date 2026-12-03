@@ -591,7 +591,7 @@ Eğer worker.py'nin yerel çıktısını manuel push etmek gerekirse:
 
 # 8. Versiyon Geçmişi (Özet)
 
-### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.451) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
+### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.452) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
 
 Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
 
@@ -673,6 +673,14 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   işlem verisi" başlığı ve "Fonun TEFAS sayfasını aç" düğmesi gösterir.
   Tasfiyedeki fon yalnız azaldığı için öneri üretmez. Hiçbir şey onaysız
   uygulanmaz.
+- **v2.0.7.452 — Acil kurulum düzeltmesi:** PyPI `tradingview-screener`'ı
+  sunmayı bıraktı (3 Aralık 2026); borsapy açılışta onu import ettiği için
+  Streamlit Cloud kurulumu çöktü. Uygulama TradingView taramasını
+  kullanmadığından repodaki yer tutucu wheel
+  (`vendor/tradingview_screener-3.0.0+tso-py3-none-any.whl`, kaynağı
+  `vendor/tradingview_screener_stub/`) requirements.txt'de ve borsapy
+  kuran 4 iş akışında borsapy'den önce kurulur. Gerçek paket dönerse bu
+  satırlar kaldırılabilir.
 - **v2.0.7.451 — Kategori sayfaları Trend-Risk sırasında:**
   `portfoy_optimizasyon._trend_risk_havuzu` (ön süzgeç + SAT süzgeci +
   uygunluk + puan) Ana Sayfa ile kategori sayfalarının ortak fonksiyonu;
