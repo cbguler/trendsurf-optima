@@ -35,6 +35,22 @@ ARSIV_KEYLERI = {
     "ATA_ALTIN":        "ata-altin",
 }
 
+# v2.0.7.454: canlidoviz (borsapy FX) kodlari - ayni 8 varlik. canlidoviz 10 Ekim 2026'da 502 verdigi icin worker
+# teknik gostergeleri yalniz bu arsivden hesapliyordu (54 nokta: 3A getiri / 60 gunluk ortalama HIC olusmadi).
+# 3 Aralik 2026'da canlidoviz yeniden 1 yillik gercek TL gecmisi veriyor; worker ONCE onu kullanir, yoksa arsive duser.
+# Iki kaynak ASLA tek seride birlestirilmez.
+CANLIDOVIZ_KODLARI = {
+    "ALTIN_TRY":        "gram-altin",
+    "GUMUS_TRY":        "gram-gumus",
+    "PLATIN_TRY":       "gram-platin",
+    "CEYREK_ALTIN":     "ceyrek-altin",
+    "YARIM_ALTIN":      "yarim-altin",
+    "TAM_ALTIN":        "tam-altin",
+    "CUMHURIYET_ALTIN": "cumhuriyet-altin",
+    "ATA_ALTIN":        "ata-altin",
+}
+CANLIDOVIZ_ZAMAN_ASIMI = 25   # saniye / varlik
+
 MAKS_GUN = 1900          # dosya sismesin; ~5 yil
 SON_FIYAT_MAKS_YAS_GUN = 3   # arsivin son noktasi bundan eskiyse fiyat olarak kullanilmaz
 RSI_PERIYOT = 14
@@ -249,3 +265,42 @@ def son_fiyat(arsiv: dict, ticker: str, bugun: str = None):
     if (bugun_ts - s.index[-1]).days > SON_FIYAT_MAKS_YAS_GUN:
         return None
     return (s.index[-1].strftime("%Y-%m-%d"), float(s.iloc[-1]))
+
+
+def canlidoviz_serisi(ticker: str, period: str = "1y", zaman_asimi: int = CANLIDOVIZ_ZAMAN_ASIMI):
+    """v2.0.7.454: canlidoviz (borsapy FX) gunluk TL kapanis serisi; alinamazsa None. Capraz/sentetik fiyat yok:
+    canlidoviz'in dogrudan verdigi Turkiye TL fiyatidir. Zaman asimi asilirsa None (worker beklemez)."""
+    kod = CANLIDOVIZ_KODLARI.get(ticker)
+    if not kod:
+        return None
+    try:
+        import concurrent.futures as _cf
+        import borsapy as _bp
+        with _cf.ThreadPoolExecutor(max_workers=1) as ex:
+            h = ex.submit(lambda: _bp.FX(kod).history(period=period, interval="1d")).result(timeout=zaman_asimi)
+    except Exception as e:
+        print(f"  [maden_arsiv] canlidoviz {ticker} ({kod}) alinamadi: {type(e).__name__}: {str(e)[:120]}")
+        return None
+    if h is None or getattr(h, "empty", True) or "Close" not in h.columns:
+        return None
+    s = pd.to_numeric(h["Close"], errors="coerce").dropna()
+    s = s[s > 0]
+    if s.empty:
+        return None
+    try:
+        s.index = pd.to_datetime(s.index).tz_localize(None) if getattr(s.index, "tz", None) else pd.to_datetime(s.index)
+    except Exception:
+        pass
+    return s.sort_index()
+
+
+def gosterge_serisi(ticker: str, arsiv: dict = None, canlidoviz_fn=None):
+    """v2.0.7.454: teknik gostergelerin hesaplanacagi seri ve kaynagi: (seri, "canlidoviz"|"arsiv") ya da (None, None).
+    canlidoviz serisi arsivden UZUNSA o, degilse arsiv. Birlestirme yok."""
+    cd = (canlidoviz_fn or canlidoviz_serisi)(ticker)
+    ar = seri(arsiv if arsiv is not None else yukle(), ticker)
+    if cd is not None and len(cd) > len(ar):
+        return cd, "canlidoviz"
+    if len(ar):
+        return ar, "arsiv"
+    return None, None

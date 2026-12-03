@@ -1892,17 +1892,22 @@ def build():
     # v2.0.7.389 (Bahri, 10 Ekim 2026 - canlidoviz kesintisine dayaniklilik): Truncgil'in bugunku TL satis fiyati
     # kendi arsivimize (maden_tl_gecmis.json) eklenir. Yalniz canlidoviz gecmisi olan 8 varlik; Truncgil'in diger 9
     # fiyat-yalniz turu (18 Temmuz 2026 karari) arsive GIRMEZ. Capraz fiyat yok; alinamazsa nokta eklenmez.
+    # v2.0.7.454 (Bahri: "maden eksik verileri var, Trend-Risk puanlari yok"): gosterge serisi ONCE canlidoviz'in 1 yillik
+    # gercek TL gecmisi (3A getiri / 60 gunluk ortalama icin yeterli), yoksa kendi arsivimiz. Birlestirme yok.
     _arsiv_ozetleri = {}
+    _maden_kaynak = {}
     try:
         import maden_arsiv as _ma
         _ma.gece_guncelle()
         _a = _ma.yukle()
         for _t in _ma.ARSIV_KEYLERI:
-            _sr = _ma.seri(_a, _t)
-            _oz = _ma.ozet(_sr)
+            _sr, _kyn = _ma.gosterge_serisi(_t, _a)
+            _oz = _ma.ozet(_sr) if _sr is not None else None
             if _oz:
                 _arsiv_ozetleri[_t] = _oz
-                _trend_kaydet("MADEN", _t, _sr)   # v2.0.7.440: kendi TL arsivimiz (hacim yok)
+                _maden_kaynak[_t] = _kyn
+                _trend_kaydet("MADEN", _t, _sr)   # v2.0.7.440/454: hacim yok
+        print(f"  [maden] gosterge kaynagi: {_maden_kaynak or 'yok'}")
     except Exception as _ma_err:
         print(f"  [maden_arsiv] Atlaniyor: {_ma_err}")
 
@@ -1952,6 +1957,28 @@ def build():
                          # sanilip RSI=50 (en iyi bolge) yuzunden yapay
                          # yuksek skor almasin diye acikca isaretleniyor.
                          "_gecmis_veri_yok": not _gecmis_veri_var})
+
+    # v2.0.7.454: canlidoviz gecmisi olan 5 sikke (Ceyrek/Yarim/Tam/Cumhuriyet/Ata) artik CSV'de (onceden yalniz
+    # uygulama bellekte ekliyordu ve 3A getiriyi sahte 0,0 yaziyordu, trend kolonlari hic yoktu). Fiyat: bu gece
+    # arsive yazilan Truncgil TL satis fiyati (capraz yok); fiyat yoksa satir eklenmez (uygulama eski yolla ekler).
+    _SIKKE_ADLARI = {"CEYREK_ALTIN": "Çeyrek Altın", "YARIM_ALTIN": "Yarım Altın", "TAM_ALTIN": "Tam Altın",
+                     "CUMHURIYET_ALTIN": "Cumhuriyet Altını", "ATA_ALTIN": "Ata Altını"}
+    try:
+        import maden_arsiv as _ma2
+        _a2 = _ma2.yukle()
+        for _t, _ad in _SIKKE_ADLARI.items():
+            _sf = _ma2.son_fiyat(_a2, _t)
+            if not _sf:
+                print(f"    [sikke] {_t}: guncel Truncgil fiyati yok - CSV'ye eklenmedi")
+                continue
+            _oz = _arsiv_ozetleri.get(_t)
+            all_rows.append({"Ticker": _t, "Ad": _ad, "Kategori": "MADEN", "Son_Fiyat": float(_sf[1]),
+                             "RSI": _oz["rsi"] if _oz else 50.0, "Ret1M": _oz["ret1m"] if _oz else 0.0,
+                             "Vol": _oz["vol"] if _oz else 25.0, "YF_Symbol": "",
+                             "_gecmis_veri_yok": not bool(_oz)})
+            print(f"    [sikke] {_t}: {_sf[1]:,.2f} TL ({_sf[0]}), gosterge: {_maden_kaynak.get(_t, 'yok')}")
+    except Exception as _sk_err:
+        print(f"  [sikke] Atlaniyor: {_sk_err}")
 
     # Döviz — her parite ayrı çek (=X pariteler toplu download'da sorunlu)
     # v2.0.7.81 - CROSS_PAIRS (JPYTRY/AUDTRY/CADTRY/... icin USD uzerinden

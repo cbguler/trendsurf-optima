@@ -28,9 +28,11 @@ def _satir_blogu(kategori):
 def test_kripto_ve_maden_yf_symbol_bos():
     for kat in ("KRIPTO", "MADEN"):
         bl = _satir_blogu(kat)
-        ok(len(bl) == 1, f"{kat}: tek satir-olusturma blogu bulundu ({len(bl)})")
-        ok('"YF_Symbol": ""' in bl[0], f"{kat}: YF_Symbol bos yaziliyor")
-        ok('"YF_Symbol": yf_s' not in bl[0], f"{kat}: eski yf_s atamasi yok")
+        # v2.0.7.454: MADEN'de ikinci blok (5 sikke satiri) var; her blok YF_Symbol'u bos yazmali
+        ok(len(bl) == (2 if kat == "MADEN" else 1), f"{kat}: satir-olusturma bloklari bulundu ({len(bl)})")
+        for b_ in bl:
+            ok('"YF_Symbol": ""' in b_, f"{kat}: YF_Symbol bos yaziliyor")
+            ok('"YF_Symbol": yf_s' not in b_, f"{kat}: eski yf_s atamasi yok")
 
 
 def test_doviz_dokunulmadi():

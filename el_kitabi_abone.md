@@ -928,6 +928,20 @@ ile AYNI şekilde mouse tekerleğiyle kontrol edilir (bkz. Bölüm 7.1
 - Tüm fiyatlar doğrudan TL bazlıdır — hiçbir zaman USD üzerinden
   sentetik çevrim yapılmaz.
 
+- **Teknik göstergeler (v2.0.7.454):** Gram Altın, Gram Gümüş, Gram Platin
+  ve Çeyrek/Yarım/Tam/Cumhuriyet/Ata Altın için RSI, 1 ve 3 aylık getiri,
+  60 ve 20 günlük ortalama (Trend-Risk ve SAT kuralı) Türkiye piyasasının
+  1 yıllık gerçek TL geçmişinden (canlidoviz) hesaplanır. Bu kaynak
+  erişilemezse uygulamanın kendi günlük TL fiyat kaydına (Ekim 2026'dan
+  beri) geçilir; iki kaynak tek seride birleştirilmez. Kendi kayıt 3 aydan
+  kısa olduğu sürece 3 aylık getiri ve 60 günlük ortalama boş kalır.
+- Gram Has, 14/18 Ayar, 22 Ayar Bilezik, İkibuçuk, Beşli, Gremse, Reşat ve
+  Hamit altınlarının hiçbir kaynakta fiyat geçmişi yoktur: yalnız güncel
+  fiyat gösterilir, RSI / getiri / sinyal üretilmez (boş hücre "veri yok"
+  demektir, sıfır değildir).
+- Trend-Risk Puanı yalnız Trend-Risk'e uygun (AL) varlıklara verilir;
+  bir maden düşüş trendindeyse puanı boştur, bu eksik veri değildir.
+
 - Değerli Madenler sayfasının en üstünde, sadece bilgi amaçlı, **Ons
   Altın (USD)** fiyatı da gösterilir. Bu değer dolar bazlıdır ve
   hesaplamalara/portföy önerilerine dahil edilmez — sadece küresel
