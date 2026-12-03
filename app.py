@@ -5703,6 +5703,38 @@ def _benchmark_close_series(df):
         return None
 
 
+# v2.0.7.457 (Bahri: "BIST100 hatali gibi gorunuyor"): kiyaslama serilerinin BAZI = portfoyun ilk alis gunune
+# kadarki SON kapanis. Eskiden veri tam ilk alis gunundan (BIST 100) ya da ilk alisa gore SIKI secilen periyotla
+# (35 gun -> "1mo") cekiliyordu; ilk alis tatil/hafta sonu ya da periyot kisa kalinca seri baslangictan SONRA
+# basliyor, eksik gun bfill ile SONRAKI kapanisla doluyordu (29 Ekim baslangic: BIST 100 bazi 30 Ekim 10.759,6
+# oldu, grafik +%1,20 gosterdi; dogrusu 28 Ekim 11.165,4 bazla -%2,48). Altin/Dolar ayni sorundan etkileniyordu.
+KIYAS_BAZ_TAMPON_GUN = 10
+
+
+def _kiyas_periyodu(gun_farki: int) -> str:
+    """get_hist periyodu: ilk alisa kadarki gun + tampon kadar geriye uzanan en kisa periyot."""
+    g = int(gun_farki) + KIYAS_BAZ_TAMPON_GUN
+    if g <= 30: return "1mo"
+    if g <= 90: return "3mo"
+    if g <= 180: return "6mo"
+    if g <= 365: return "1y"
+    if g <= 1095: return "3y"
+    return "5y"
+
+
+def _kiyas_seri_hizala(close_serisi, gun_araligi):
+    """Kapanis serisini gunluk araliga hizalar: her gun = o gune kadarki SON kapanis (ffill). Seri araliktan once
+    hic veri icermiyorsa (yeni varlik) ilk gunler ilk kapanisla doldurulur (bfill, son care)."""
+    _s = close_serisi.astype(float).copy()
+    _idx = pd.to_datetime(_s.index)
+    if getattr(_idx, "tz", None) is not None:
+        _idx = _idx.tz_localize(None)
+    _s.index = _idx.normalize()
+    _s = _s[~_s.index.duplicated(keep="last")].sort_index()
+    _s = _s.reindex(pd.DatetimeIndex(gun_araligi), method="ffill")
+    return _s.bfill()
+
+
 @st.cache_data(ttl=300, show_spinner=False)
 def _kiyaslama_ticker_serileri_cek(portfolio):
     """v2.0.7.132 (Bahri'nin bulgusu, 10 Ağustos 2026 — "sistem çok
@@ -5739,24 +5771,12 @@ def _kiyaslama_ticker_serileri_cek(portfolio):
         return None, None, None
 
     _gun_farki = (_bugun - _baslangic).days
-    if _gun_farki <= 35: _period = "1mo"
-    elif _gun_farki <= 95: _period = "3mo"
-    elif _gun_farki <= 190: _period = "6mo"
-    elif _gun_farki <= 370: _period = "1y"
-    elif _gun_farki <= 1100: _period = "3y"
-    else: _period = "5y"
+    _period = _kiyas_periyodu(_gun_farki)   # v2.0.7.457: baz tamponu dahil
 
     _gun_araligi = pd.date_range(_baslangic, _bugun, freq="D")
 
-    def _seri_hazirla(_close_serisi):
-        _s = _close_serisi.astype(float).copy()
-        _idx = pd.to_datetime(_s.index)
-        if getattr(_idx, "tz", None) is not None:
-            _idx = _idx.tz_localize(None)
-        _s.index = _idx
-        _s = _s[~_s.index.duplicated(keep="last")].sort_index()
-        _s = _s.reindex(_gun_araligi, method="ffill")
-        return _s.bfill()
+    def _seri_hazirla(_close_serisi):   # v2.0.7.457: ortak, tamponlu baz (bkz. _kiyas_seri_hizala)
+        return _kiyas_seri_hizala(_close_serisi, _gun_araligi)
 
     _ticker_seri = {}
     _benzersiz_tickerlar = []
@@ -5819,23 +5839,11 @@ def _kiyaslama_gunluk_serileri(portfolio):
     if _ticker_seri is None:
         return None
 
-    def _seri_hazirla(_close_serisi):
-        _s = _close_serisi.astype(float).copy()
-        _idx = pd.to_datetime(_s.index)
-        if getattr(_idx, "tz", None) is not None:
-            _idx = _idx.tz_localize(None)
-        _s.index = _idx
-        _s = _s[~_s.index.duplicated(keep="last")].sort_index()
-        _s = _s.reindex(_gun_araligi, method="ffill")
-        return _s.bfill()
+    def _seri_hazirla(_close_serisi):   # v2.0.7.457: ortak, tamponlu baz (bkz. _kiyas_seri_hizala)
+        return _kiyas_seri_hizala(_close_serisi, _gun_araligi)
 
     _gun_farki = (_dt_ks.date.today() - _baslangic).days
-    if _gun_farki <= 35: _period = "1mo"
-    elif _gun_farki <= 95: _period = "3mo"
-    elif _gun_farki <= 190: _period = "6mo"
-    elif _gun_farki <= 370: _period = "1y"
-    elif _gun_farki <= 1100: _period = "3y"
-    else: _period = "5y"
+    _period = _kiyas_periyodu(_gun_farki)   # v2.0.7.457: baz tamponu dahil
 
     _portfoy_deger = pd.Series(0.0, index=_gun_araligi)
     _portfoy_maliyet = pd.Series(0.0, index=_gun_araligi)
@@ -5888,7 +5896,11 @@ def _kiyaslama_gunluk_serileri(portfolio):
     for _bist100_deneme in range(3):
         try:
             import yfinance as yf
-            _bb = yf.download("XU100.IS", start=_baslangic.isoformat(), progress=False)
+            # v2.0.7.457: baslangic tatil/hafta sonuysa ilk veri SONRAKI gun oluyor ve baz oraya kayiyordu
+            # (29 Ekim -> 30 Ekim: grafik +%1,20, gercek -%2,48). Tampon gunlerle indirilir; baz = baslangica
+            # kadarki son kapanis.
+            _bb = yf.download("XU100.IS", start=(_baslangic - _dt_ks.timedelta(days=KIYAS_BAZ_TAMPON_GUN)).isoformat(),
+                              progress=False)
             _bs = _benchmark_close_series(_bb)
             if _bs is not None and len(_bs) > 1:
                 _bs = _seri_hazirla(_bs)

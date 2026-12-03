@@ -591,7 +591,7 @@ Eğer worker.py'nin yerel çıktısını manuel push etmek gerekirse:
 
 # 8. Versiyon Geçmişi (Özet)
 
-### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.456) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
+### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.457) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
 
 Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
 
@@ -673,6 +673,11 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   işlem verisi" başlığı ve "Fonun TEFAS sayfasını aç" düğmesi gösterir.
   Tasfiyedeki fon yalnız azaldığı için öneri üretmez. Hiçbir şey onaysız
   uygulanmaz.
+- **v2.0.7.457 — Kıyaslama bazı düzeltildi:** `KIYAS_BAZ_TAMPON_GUN` (10),
+  `_kiyas_periyodu` (gün farkı + tampon), `_kiyas_seri_hizala` (ffill,
+  bfill yalnız son çare). BIST 100 `start = ilk alış − 10 gün`. Eskiden
+  ilk alış tatildeyse ya da periyot kısa kalınca baz SONRAKİ kapanışa
+  kayıyordu (29 Ekim: BIST 100 +%1,20 göründü, gerçek −%2,48).
 - **v2.0.7.456 — ENAG günlük bileşik dağıtım:** `_enflasyon_gunluk_seri`
   basamak yerine her takvim gününe (1+oran)^(1/ay gün sayısı) çarpanı
   uygular; başlangıç ayı kısmi sayılır (eski yöntem başlangıç ayını tam
