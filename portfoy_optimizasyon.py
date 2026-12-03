@@ -487,6 +487,7 @@ def optimize_portfolio(df_uni: pd.DataFrame, budget: float, risk_weights: dict,
             "skor": float(row["_skor"]), "fiyat": price, "lot": lot, "gercek": gercek,
             "rsi": float(row.get("RSI", 50)), "ret1m": float(row.get("Ret1M", 0)),
             "gercek_fiyat_var": float(row.get("Son_Fiyat", 0) or 0) > 0,
+            "ret3m": _sayi(row.get("Ret3M")),     # v2.0.7.453: ana tablo sutunu (tum stratejiler)
         }
 
     def _sirala(rows):

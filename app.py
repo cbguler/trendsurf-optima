@@ -2167,6 +2167,9 @@ def clickable_table(df_show, key, sel_ticker="", col_cfg=None):
             # v2.0.7.61 - CSS hack yerine GERCEK alignment parametresi
             # (Streamlit'in kendi TextColumn ozelligi, daha guvenilir).
             auto_cfg[c] = st.column_config.TextColumn(alignment="right")
+    # v2.0.7.453 (Bahri): Sinyal degerleri (AL/SAT/TUT IZLE/etiketler) sutunda ortali - tum tablolar
+    if "Sinyal" in df_show.columns:
+        auto_cfg["Sinyal"] = st.column_config.TextColumn(alignment="center")
     if col_cfg:
         auto_cfg.update(col_cfg)
 
@@ -3119,7 +3122,7 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90):
               style="font-size:15px;font-weight:700;color:#1b2a4a;
                      background:#eef1fb;padding:4px 10px;border-radius:6px;">—</span>
         <span id="{_div_id}_mod"
-              style="font-size:12px;font-weight:600;color:#6c7a9c;">🔍 Tekerlek: Yakınlaştırma</span>
+              style="font-size:12px;font-weight:600;color:#6c7a9c;">Tekerlek: Sayfa kaydırma (yakınlaştırmak için grafiğe tıklayın)</span>
     </div>
     <script>
     {_plotly_js}
@@ -3150,7 +3153,9 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90):
         var TAM_BASLANGIC_MS = {_tam_baslangic_ms};
         var MIN_PENCERE_MS = {_min_pencere_ms};
         var TAM_PENCERE_MS = SON_TARIH_MS - TAM_BASLANGIC_MS;
-        var tekerlekYakinlastirmaAktif = true;
+        // v2.0.7.453 (Bahri): tekerlek ONCE kapali (sayfa kayar); grafige tiklaninca yakinlastirma acilir,
+        // tekrar tiklaninca kapanir.
+        var tekerlekYakinlastirmaAktif = false;
         var mevcutPencereMsTakip = {int(varsayilan_gun)} * 24 * 60 * 60 * 1000;
         if (mevcutPencereMsTakip > TAM_PENCERE_MS) mevcutPencereMsTakip = TAM_PENCERE_MS;
 
@@ -3281,8 +3286,8 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90):
         chartDiv.addEventListener('click', function() {{
             tekerlekYakinlastirmaAktif = !tekerlekYakinlastirmaAktif;
             modDiv.textContent = tekerlekYakinlastirmaAktif
-                ? "🔍 Tekerlek: Yakınlaştırma"
-                : "↕️ Tekerlek: Sayfa kaydırma";
+                ? "Tekerlek: Yakınlaştırma (kapatmak için grafiğe tıklayın)"
+                : "Tekerlek: Sayfa kaydırma (yakınlaştırmak için grafiğe tıklayın)";
         }});
 
         chartDiv.addEventListener('wheel', function(evt) {{
@@ -6818,12 +6823,12 @@ if page=="Ana Sayfa":
         # Türü/Oranı/Yıllık Gelir" sütunları da tablodan çıkarıldı - üstteki
         # özet metrikler (Tahmini Yıllık Pasif Gelir vb.) zaten aynı veriyi
         # gösteriyor, df_opt_gelir'den hesaplanmaları bundan etkilenmiyor.
-        base_cols = ["Kategori","Ticker","Ad","Optima Skoru","Sinyal","RSI","1A Getiri %",
-                     "Emir Fiyatı","Birim","Tutar (₺)"]
-        if _sonuc.get("strateji") == "trend_risk":   # v2.0.7.445: secimi belirleyen olculer one alinir
-            # v2.0.7.448 (Bahri): 3A Getiri % hemen 1A Getiri %'nin solunda
-            base_cols = ["Kategori","Ticker","Ad","Trend-Risk Puanı","Optima Skoru","Sinyal",
-                         "3A Getiri %","1A Getiri %","Emir Fiyatı","Birim","Tutar (₺)"]
+        # v2.0.7.453 (Bahri): sutun sirasi Kategori, Ticker, Optima Skoru, Trend-Risk Puani, Sinyal, 3A Getiri %,
+        # 1A Getiri %, Emir Fiyati, Birim, Tutar. Trend-Risk Puani yalniz Trend-Risk stratejisinde (digerlerinde bos).
+        base_cols = ["Kategori","Ticker","Ad","Optima Skoru","Trend-Risk Puanı","Sinyal",
+                     "3A Getiri %","1A Getiri %","Emir Fiyatı","Birim","Tutar (₺)"]
+        if _sonuc.get("strateji") != "trend_risk":
+            base_cols = [c for c in base_cols if c != "Trend-Risk Puanı"]
         col_order = base_cols
         df_opt = df_opt[[c for c in col_order if c in df_opt.columns]]
 
@@ -6862,7 +6867,7 @@ if page=="Ana Sayfa":
             "Optima Skoru": st.column_config.TextColumn("Optima Skoru", width="small", alignment="right"),
             "Trend-Risk Puanı": st.column_config.TextColumn("Trend-Risk Puanı", width="small", alignment="right"),
             "3A Getiri %": st.column_config.TextColumn("3A Getiri %", width="small", alignment="right"),
-            "Sinyal": st.column_config.TextColumn("Sinyal", width="small"),
+            "Sinyal": st.column_config.TextColumn("Sinyal", width="small", alignment="center"),   # v2.0.7.453
             "RSI": st.column_config.TextColumn("RSI", width="small", alignment="right"),
             "1A Getiri %": st.column_config.TextColumn("1A Getiri %", width="small", alignment="right"),
             "Emir Fiyatı": st.column_config.TextColumn("Emir Fiyatı", width="small", alignment="right"),
@@ -8409,9 +8414,11 @@ elif page in CAT:
                                 ascending=[False, True, True, False, False, True], kind="mergesort")
     if "Ret3M" not in df_cat.columns:
         df_cat["Ret3M"] = None
-    df_page_show = df_cat[["Ticker","Ad","Son_Fiyat","_trp","_sinyal","Ret3M","Ret1M","RSI","Optima_Skor"]].copy()
-    df_page_show.columns = ["Ticker","Ad","Son Fiyat","Trend-Risk Puanı","Sinyal","3A Getiri %","1A Getiri%",
-                            "RSI","Optima Skor"]
+    # v2.0.7.453 (Bahri): Ana Sayfa ile ayni sira - Ticker, (Ad), Optima Skoru, Trend-Risk Puani, Sinyal, 3A, 1A,
+    # sonra fiyat; RSI en sonda. Sutun adlari Ana Sayfa ile ayni yazim.
+    df_page_show = df_cat[["Ticker","Ad","Optima_Skor","_trp","_sinyal","Ret3M","Ret1M","Son_Fiyat","RSI"]].copy()
+    df_page_show.columns = ["Ticker","Ad","Optima Skoru","Trend-Risk Puanı","Sinyal","3A Getiri %","1A Getiri %",
+                            "Son Fiyat","RSI"]
     df_page_show["Ad"] = df_page_show["Ad"].astype(str).str[:50]
     st.caption(f"{len(df_cat)} varlık - Trend-Risk Puanına göre sıralı (önce AL, sonra TUT İZLE, sonra SAT; "
                "puanı olmayanlar Optima Skoruna göre). Puan Ana Sayfa'daki ile aynıdır.")

@@ -591,7 +591,7 @@ Eğer worker.py'nin yerel çıktısını manuel push etmek gerekirse:
 
 # 8. Versiyon Geçmişi (Özet)
 
-### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.452) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
+### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.453) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
 
 Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
 
@@ -673,6 +673,14 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   işlem verisi" başlığı ve "Fonun TEFAS sayfasını aç" düğmesi gösterir.
   Tasfiyedeki fon yalnız azaldığı için öneri üretmez. Hiçbir şey onaysız
   uygulanmaz.
+- **v2.0.7.453 — Grafik tekerleği, sütun sırası, ENAG denetimi:** mum
+  grafikte tekerlek açılışta KAPALI (`tekerlekYakinlastirmaAktif = false`),
+  tıklayınca yakınlaştırma açılır; mod etiketlerindeki emojiler kaldırıldı.
+  Ana tablo: Kategori, Ticker, Optima Skoru, Trend-Risk Puanı, Sinyal, 3A,
+  1A, Emir Fiyatı, Birim, Tutar (diğer stratejilerde Trend-Risk Puanı yok,
+  RSI yerine 3A; `portfoy_optimizasyon` kuresel satırlarına `ret3m`).
+  Kategori tabloları aynı sırada; `clickable_table` Sinyal'i ortalar.
+  `enag_izleme.py` her çalıştırmada kayıtlı oranları loga yazar.
 - **v2.0.7.452 — Acil kurulum düzeltmesi:** PyPI `tradingview-screener`'ı
   sunmayı bıraktı (3 Aralık 2026); borsapy açılışta onu import ettiği için
   Streamlit Cloud kurulumu çöktü. Uygulama TradingView taramasını
