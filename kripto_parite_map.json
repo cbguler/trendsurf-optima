@@ -193,5 +193,7 @@
   "GRASS": "GRASSTRY",
   "ALT": "ALTTRY",
   "NIL": "NILTRY",
-  "PLUME": "PLUMETRY"
+  "PLUME": "PLUMETRY",
+  "ASTER": "ASTERTRY",
+  "CHIP": "CHIPTRY"
 }
