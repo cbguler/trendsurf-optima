@@ -591,7 +591,7 @@ Eğer worker.py'nin yerel çıktısını manuel push etmek gerekirse:
 
 # 8. Versiyon Geçmişi (Özet)
 
-### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.453) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
+### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.454) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
 
 Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
 
@@ -673,6 +673,12 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   işlem verisi" başlığı ve "Fonun TEFAS sayfasını aç" düğmesi gösterir.
   Tasfiyedeki fon yalnız azaldığı için öneri üretmez. Hiçbir şey onaysız
   uygulanmaz.
+- **v2.0.7.454 — Maden göstergeleri canlidoviz'den:** worker 8 maden
+  (`maden_arsiv.CANLIDOVIZ_KODLARI`) için `gosterge_serisi`: canlidoviz 1
+  yıllık TL geçmişi arşivden uzunsa o, değilse arşiv (birleştirme yok);
+  RSI/1A/Vol + SMA60_Alti/Ret3M/MA20_Oran bu seriden. 5 sikke artık CSV'de
+  (fiyat: arşivin bu geceki Truncgil TL fiyatı). `live_data.extend_maden_universe`
+  bilinmeyen getirileri 0,0 yerine NaN yazar. Log: "[maden] gosterge kaynagi".
 - **v2.0.7.453 — Grafik tekerleği, sütun sırası, ENAG denetimi:** mum
   grafikte tekerlek açılışta KAPALI (`tekerlekYakinlastirmaAktif = false`),
   tıklayınca yakınlaştırma açılır; mod etiketlerindeki emojiler kaldırıldı.

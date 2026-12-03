@@ -494,11 +494,12 @@ def extend_maden_universe(df: pd.DataFrame) -> pd.DataFrame:
                 "Son_Fiyat":  float(son),
                 "RSI":        float(rsi),
                 "Ret1M":      float(ret1m),
-                "Ret3M":      0.0,
-                "Ret6M":      0.0,
-                "Ret1Y":      0.0,
-                "Ret3Y":      0.0,
-                "Ret5Y":      0.0,
+                # v2.0.7.454: bilinmeyen getiri SAHTE 0,0 degil, bos (tabloda "0,00" gorunuyordu)
+                "Ret3M":      float("nan"),
+                "Ret6M":      float("nan"),
+                "Ret1Y":      float("nan"),
+                "Ret3Y":      float("nan"),
+                "Ret5Y":      float("nan"),
                 "Vol":        25.0,
                 "YF_Symbol":  "",
                 "_tcmb_guncellendi": "",
@@ -527,9 +528,10 @@ def extend_maden_universe(df: pd.DataFrame) -> pd.DataFrame:
 
         ek_df = pd.DataFrame(yeni_satirlar)
         # df'deki tum sutunlar varsa onlari kullan, eksikse default
+        # v2.0.7.454: trend/getiri gibi bilinmeyen sayisal kolonlar SAHTE 0,0 degil NaN ("veri yok")
         for c in df.columns:
             if c not in ek_df.columns:
-                ek_df[c] = "" if df[c].dtype == object else 0.0
+                ek_df[c] = "" if df[c].dtype == object else float("nan")
         ek_df = ek_df[df.columns]
         return pd.concat([df, ek_df], ignore_index=True)
 
