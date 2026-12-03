@@ -651,8 +651,17 @@ en az iki bağımsız haber kaynağı vermeden kaydedilmez, tahmin yazılmaz.
   Performans" satırı "X puan üstünde/altında" demez; iki getiri aynı
   dönemi kapsamadığı için ENAG'ın 1 Ağustos'tan bugüne değerini ve
   portföyün ilk alıştan bugüne getirisini ayrı ayrı yazar.
-- Bir ay henüz açıklanmadıysa (ENAG her ayın ilk günlerinde açıklar) o ay
-  çizgiye eklenmez ve grafiğin altında "eksik ay" uyarısı görünür.
+- **Çizgi her gün yükselir (v2.0.7.456):** ENAG yalnız aylık oran açıklar.
+  Her ayın oranı o ayın günlerine eşit bileşik olarak dağıtılır; ay
+  sonunda çizgi o ayın tam oranına ulaşır (ay sonu değerleri ENAG ile
+  birebir aynıdır). Portföyün ilk alışının yapıldığı ayda yalnız o
+  günden sonraki günler sayılır: örneğin 29 Ekim'de başlayan portföyde
+  Ekim'in yalnız son 3 günü (%2,68'in 3/31'i, bileşik) ve Kasım'ın
+  tamamı (%1,74) → 3 Aralık itibarıyla yaklaşık %2,00.
+- Oranı henüz açıklanmamış ay (ENAG her ayın ilk günlerinde açıklar)
+  çizgiye eklenmez, çizgi o ay boyunca düz kalır; açıklanınca geriye
+  dönük olarak o ayın günlerine dağıtılır. Tamamlanmış ama kaydedilmemiş
+  bir ay varsa grafiğin altında "eksik ay" uyarısı görünür.
 
 # 5. E-Posta ve Uyarı Ayarları
 

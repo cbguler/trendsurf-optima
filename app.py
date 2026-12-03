@@ -6045,69 +6045,60 @@ def _en_yuksek_vadeli_mevduat_cek():
 
 
 def _enflasyon_gunluk_seri(aylik_oranlar: dict, gun_araligi, baslangic):
-    """v2.0.7.313 (v2.0.7.314'te DUZELTILDI - ilk versiyonda ay
-    kaydirma hatasi vardi, testte bulundu): Elde SADECE AYLIK oranlar
-    varken (ENAG icin), bunlardan GUNLUK bir kumulatif getiri serisi
-    uretir. `aylik_oranlar` = {"YYYY-MM": oran_yuzde} sozlugu.
+    """Aylik ENAG oranlarindan ({"YYYY-MM": oran_yuzde}) GUNLUK kumulatif enflasyon serisi (%).
 
-    Yontem - BASAMAK FONKSIYONU (linear interpolasyon YAPILMAZ - ENAG
-    zaten sadece AYLIK veri yayinliyor, gunluk sahte hassasiyet
-    UYDURULMAZ): baslangic ayi DAHIL, HENUZ BITMEMIS olan (bugunku
-    ay) HARIC her ay "tamamlanmis" sayilir - baslangic ayinin bir
-    kismi icin tam ayin oranini uygulamak basit bir yaklaşiklama
-    (ENAG zaten kismi-ay verisi vermiyor). Her tamamlanmis ayin orani,
-    O AYIN BITTIGI an (yani BIR SONRAKI ayin ilk gunu) kumulatif urune
-    sicrama olarak eklenir.
-
-    Eksik ay varsa (Bahri henuz girmemisse), o ay ATLANIR (0% katki) -
-    donen ikinci deger, eksik aylarin listesidir (UI'da uyari icin)."""
+    v2.0.7.456 (Bahri, 3 Aralik 2026: "ENAG'i neden her ay artan cizgilerle goremiyorum? Kasim neden +%4,47?"):
+    eski BASAMAK yontemi (v2.0.7.313) bir ayin oranini ay bitince TEK SEFERDE ekliyordu ve BASLANGIC AYINI TAM
+    sayiyordu: 29 Ekim'de baslayan portfoyde Ekim'in tamami (%2,68) + Kasim (%1,74) = %4,47 cikiyordu; dogrusu
+    Ekim'in yalniz 3 gunu. YENI YONTEM - gunluk bilesik dagitim: ayin her takvim gunu (1 + oran)^(1/ayin gun sayisi)
+    carpani ekler; ay sonunda o ayin TAM orani elde edilir (ay sonu degerleri ENAG ile birebir ayni, ara gunler
+    esit bilesik dagitimdir - ENAG gunluk veri yayinlamaz). Baslangic ayinda yalniz kapsanan gunler sayilir.
+    Orani henuz aciklanmamis ay (bugunku ay ya da eksik ay) %0 katki verir (cizgi duz kalir); tamamlanmis ama
+    kayitsiz aylar ikinci donus degerinde (UI uyarisi).
+    v2.0.7.455: kayitli ILK aydan once ENAG verisi yok - seri ilk kayitli ayin 1'inde %0'dan baslar, oncesi NaN.
+    Gun d'deki deger = baslangic gunu dahil, d gunu HARIC gunlerin carpani (baslangic gunu %0)."""
+    import calendar as _cal_es
     import datetime as _dt_es
     _bugun = _dt_es.date.today()
-    # v2.0.7.455 (Bahri, 3 Aralik 2026: "ENAG baslangic Agustos 2026'dan itibaren"): kayitli ILK aydan once ENAG
-    # verisi yok. Eskiden bu aylar "eksik" sayilip %0 eklenirdi (cizgi gercegin cok altinda kaliyordu). Artik seri
-    # ilk kayitli ayin 1'inde %0'dan baslar, oncesi NaN (cizgi cizilmez); eksik ay uyarisi yalniz bu aralik icindir.
-    _baslangic_ham = baslangic
     _ilk_ay = min(aylik_oranlar) if aylik_oranlar else None
     if _ilk_ay:
         _ilk_gun = _dt_es.date(int(_ilk_ay[:4]), int(_ilk_ay[5:7]), 1)
         if baslangic < _ilk_gun:
             baslangic = _ilk_gun
-    _tamamlanmis_aylar = []
+
+    # Tamamlanmis (bugunku ay HARIC) ve kayitsiz aylar - uyari icin
+    _eksik_aylar = []
     _y, _a = baslangic.year, baslangic.month
     while (_y, _a) < (_bugun.year, _bugun.month):
-        _tamamlanmis_aylar.append((_y, _a))
-        if _a == 12:
-            _y, _a = _y + 1, 1
-        else:
-            _a += 1
+        _k = f"{_y:04d}-{_a:02d}"
+        if _k not in aylik_oranlar:
+            _eksik_aylar.append(_k)
+        _y, _a = (_y + 1, 1) if _a == 12 else (_y, _a + 1)
 
-    _eksik_aylar = [f"{y:04d}-{a:02d}" for (y, a) in _tamamlanmis_aylar
-                    if f"{y:04d}-{a:02d}" not in aylik_oranlar]
-    _kumulatif_carpan = 1.0
-    _basamaklar = {}  # {bu_carpanin_GECERLI_OLDUGU_ilk_tarih: kumulatif_carpan}
-    _basamaklar[pd.Timestamp(baslangic)] = 1.0
-    for (_y, _a) in _tamamlanmis_aylar:
-        _ay_str = f"{_y:04d}-{_a:02d}"
-        if _ay_str in aylik_oranlar:
-            _kumulatif_carpan *= (1 + aylik_oranlar[_ay_str] / 100.0)
-        # Bu ayin orani, ay BITTIKTEN SONRA (bir sonraki ayin ilk
-        # gununden itibaren) gecerli olur.
-        if _a == 12:
-            _sonraki = pd.Timestamp(_y + 1, 1, 1)
-        else:
-            _sonraki = pd.Timestamp(_y, _a + 1, 1)
-        _basamaklar[_sonraki] = _kumulatif_carpan
+    _gunler = pd.DatetimeIndex(gun_araligi)
+    if len(_gunler) == 0:
+        return pd.Series(dtype=float, index=gun_araligi), _eksik_aylar
+    _bas_ts = pd.Timestamp(baslangic)
+    _son_ts = max(_gunler.max().normalize(), _bas_ts)
+    _takvim = pd.date_range(_bas_ts, _son_ts + pd.Timedelta(days=1), freq="D")
 
-    _sirali_tarihler = sorted(_basamaklar.keys())
+    def _gunluk_carpan(_t):
+        _k = f"{_t.year:04d}-{_t.month:02d}"
+        _oran = aylik_oranlar.get(_k)
+        if _oran is None:
+            return 1.0
+        return (1.0 + float(_oran) / 100.0) ** (1.0 / _cal_es.monthrange(_t.year, _t.month)[1])
+
+    _carpanlar = pd.Series([_gunluk_carpan(_t) for _t in _takvim], index=_takvim)
+    # deger(d) = prod(carpan[t] for baslangic <= t < d)
+    _kumulatif = _carpanlar.cumprod().shift(1).fillna(1.0)
     _degerler = []
-    for _gun in gun_araligi:
-        _carpan = 1.0
-        for _tarih in _sirali_tarihler:
-            if _gun >= _tarih:
-                _carpan = _basamaklar[_tarih]
-            else:
-                break
-        _degerler.append((_carpan - 1) * 100 if _gun >= pd.Timestamp(baslangic) else float("nan"))
+    for _gun in _gunler:
+        _g = _gun.normalize()
+        if _g < _bas_ts:
+            _degerler.append(float("nan"))
+        else:
+            _degerler.append((float(_kumulatif.get(_g, _kumulatif.iloc[-1])) - 1.0) * 100.0)
     return pd.Series(_degerler, index=gun_araligi), _eksik_aylar
 
 

@@ -591,7 +591,7 @@ Eğer worker.py'nin yerel çıktısını manuel push etmek gerekirse:
 
 # 8. Versiyon Geçmişi (Özet)
 
-### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.455) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
+### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.456) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
 
 Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
 
@@ -673,6 +673,11 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   işlem verisi" başlığı ve "Fonun TEFAS sayfasını aç" düğmesi gösterir.
   Tasfiyedeki fon yalnız azaldığı için öneri üretmez. Hiçbir şey onaysız
   uygulanmaz.
+- **v2.0.7.456 — ENAG günlük bileşik dağıtım:** `_enflasyon_gunluk_seri`
+  basamak yerine her takvim gününe (1+oran)^(1/ay gün sayısı) çarpanı
+  uygular; başlangıç ayı kısmi sayılır (eski yöntem başlangıç ayını tam
+  sayıyordu: 29 Ekim başlangıçta %4,47, doğrusu %2,00). Ay sonu değerleri
+  ENAG ile aynı; açıklanmamış ay %0 (düz).
 - **v2.0.7.455 — ENAG başlangıcı Ağustos 2026:** `_enflasyon_gunluk_seri`
   kayıtlı ilk aydan önceki ayları %0 "eksik ay" saymaz; seri ilk ayın
   1'inde %0'dan başlar, öncesi NaN. Portföy daha eski başlıyorsa kıyas

@@ -49,12 +49,14 @@ def test_grafik_serisi_eylul_katkisi():
         s_tam, eksik2 = f({"2026-08": 2.24, "2026-09": 2.10}, gun, _d.date(2026, 8, 3))
     finally:
         datetime.date = orj
+    # v2.0.7.456: gunluk bilesik dagitim - 3 Agustos baslangic: Agustos'un 29 gunu (3-31) sayilir
+    agu = 1.0224 ** (29 / 31)
     ok(eksik2 == [] and eksik == ["2026-09"], "Eylul eksikse uyari listesinde")
-    ok(abs(s_eksik.iloc[-1] - 2.24) < 1e-9, "Eylul yokken cizgi son degerde duz (kullanicinin gordugu durum)")
-    beklenen = ((1.0224) * (1.0210) - 1) * 100
-    ok(abs(s_tam.iloc[-1] - beklenen) < 1e-9, f"Eylul varken 1 Ekim'de zincirleme sicrama: {beklenen:.4f}")
-    ok(abs(s_tam.loc["2026-09-30"] - 2.24) < 1e-9 and abs(s_tam.loc["2026-10-01"] - beklenen) < 1e-9,
-       "sicrama tam 1 Ekim'de")
+    ok(abs(s_eksik.iloc[-1] - (agu - 1) * 100) < 1e-9, "Eylul yokken Eylul boyunca cizgi duz (katki %0)")
+    beklenen = (agu * 1.0210 - 1) * 100
+    ok(abs(s_tam.iloc[-1] - beklenen) < 1e-9, f"Eylul varken 1 Ekim'de Agustos(kismi) x Eylul: {beklenen:.4f}")
+    ok(abs(s_tam.loc["2026-10-01"] - beklenen) < 1e-9 and s_tam.loc["2026-09-15"] < s_tam.loc["2026-09-30"] < beklenen,
+       "Eylul icinde her gun artar, 1 Ekim'de Eylul'un tam degerine ulasir (basamak yok)")
 
 
 def test_ilk_kayitli_aydan_once_sifir_sayilmaz():
@@ -80,6 +82,33 @@ def test_ilk_kayitli_aydan_once_sifir_sayilmaz():
     beklenen = (1.0224 * 1.0210 * 1.0268 * 1.0174 - 1) * 100
     ok(abs(s.iloc[-1] - beklenen) < 1e-9, f"3 Aralik: Agu-Kas zincirleme {beklenen:.2f}%")
     ok(s.first_valid_index() == pd.Timestamp("2026-08-01"), "ilk gecerli gun 1 Agustos (kiyas metni bunu kullanir)")
+
+
+def test_kismi_baslangic_ayi_ve_gunluk_artis():
+    """v2.0.7.456 (Bahri'nin ekran goruntusu): portfoy 29 Ekim'de basliyor, bugun 3 Aralik. Eski yontem Ekim'in
+    tamamini sayip %4,47 gosteriyordu; dogrusu Ekim'in 3 gunu x Kasim = %2,00. Cizgi her gun artar."""
+    f = _seri_fonksiyonu()
+    import datetime as _d
+    gun = pd.date_range("2026-10-29", "2026-12-03")
+
+    class _Tarih(_d.date):
+        @classmethod
+        def today(cls): return _d.date(2026, 12, 3)
+    import datetime
+    orj = datetime.date
+    datetime.date = _Tarih
+    try:
+        s, eksik = f({"2026-08": 2.24, "2026-09": 2.10, "2026-10": 2.68, "2026-11": 1.74}, gun, _d.date(2026, 10, 29))
+    finally:
+        datetime.date = orj
+    beklenen = (1.0268 ** (3 / 31) * 1.0174 - 1) * 100
+    ok(abs(s.iloc[-1] - beklenen) < 1e-9 and abs(s.iloc[-1] - 2.0) < 0.01, f"3 Aralik: %{s.iloc[-1]:.2f} (eski %4,47 degil)")
+    ok(s.loc["2026-10-29"] == 0.0, "ilk alis gunu %0")
+    ok(abs(s.loc["2026-11-01"] - (1.0268 ** (3 / 31) - 1) * 100) < 1e-9, "1 Kasim: yalniz Ekim'in 3 gunu")
+    ok(abs(s.loc["2026-12-01"] - beklenen) < 1e-9, "1 Aralik: Kasim'in tam orani eklenmis")
+    ok(s.loc["2026-12-03"] == s.loc["2026-12-01"], "Aralik orani henuz yok: cizgi duz")
+    kas = s.loc["2026-11-01":"2026-12-01"]
+    ok(bool((kas.diff().dropna() > 0).all()), "Kasim boyunca cizgi her gun artar")
 
 
 # ── v2.0.7.438: yedek kaynak (Bing Haber) + coklu kaynak onayi + gecikme alarmi ──────────────────────
