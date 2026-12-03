@@ -5976,8 +5976,8 @@ def _kiyaslama_gunluk_serileri(portfolio):
         _enag_seri, _enag_eksik_aylar = _enflasyon_gunluk_seri(
             _enag_oranlari, _gun_araligi, _baslangic)
         _sonuc["ENAG Enflasyon"] = _enag_seri
-        if _enag_eksik_aylar:
-            st.session_state["_enag_eksik_aylar_uyarisi"] = _enag_eksik_aylar
+        # v2.0.7.455: eksik ay yoksa onceki uyari temizlenir (eskiden bir kez yazilinca kaliyordu)
+        st.session_state["_enag_eksik_aylar_uyarisi"] = _enag_eksik_aylar or None
     else:
         st.session_state["_enag_eksik_aylar_uyarisi"] = None
 
@@ -6063,6 +6063,15 @@ def _enflasyon_gunluk_seri(aylik_oranlar: dict, gun_araligi, baslangic):
     donen ikinci deger, eksik aylarin listesidir (UI'da uyari icin)."""
     import datetime as _dt_es
     _bugun = _dt_es.date.today()
+    # v2.0.7.455 (Bahri, 3 Aralik 2026: "ENAG baslangic Agustos 2026'dan itibaren"): kayitli ILK aydan once ENAG
+    # verisi yok. Eskiden bu aylar "eksik" sayilip %0 eklenirdi (cizgi gercegin cok altinda kaliyordu). Artik seri
+    # ilk kayitli ayin 1'inde %0'dan baslar, oncesi NaN (cizgi cizilmez); eksik ay uyarisi yalniz bu aralik icindir.
+    _baslangic_ham = baslangic
+    _ilk_ay = min(aylik_oranlar) if aylik_oranlar else None
+    if _ilk_ay:
+        _ilk_gun = _dt_es.date(int(_ilk_ay[:4]), int(_ilk_ay[5:7]), 1)
+        if baslangic < _ilk_gun:
+            baslangic = _ilk_gun
     _tamamlanmis_aylar = []
     _y, _a = baslangic.year, baslangic.month
     while (_y, _a) < (_bugun.year, _bugun.month):
@@ -6098,7 +6107,7 @@ def _enflasyon_gunluk_seri(aylik_oranlar: dict, gun_araligi, baslangic):
                 _carpan = _basamaklar[_tarih]
             else:
                 break
-        _degerler.append((_carpan - 1) * 100)
+        _degerler.append((_carpan - 1) * 100 if _gun >= pd.Timestamp(baslangic) else float("nan"))
     return pd.Series(_degerler, index=gun_araligi), _eksik_aylar
 
 
@@ -6248,14 +6257,27 @@ def _render_karsilastirma(_cur_user, portfolio):
         st.markdown("**Enflasyona Karşı Performans**")
         _portfoy_son = float(_seriler["Portföyünüz"].iloc[-1])
         _enf_son = float(_seriler["ENAG Enflasyon"].iloc[-1])
-        _fark = _portfoy_son - _enf_son
-        _durum = "üstünde" if _fark >= 0 else "altında"
-        st.markdown(
-            f"Portföyünüz, **ENAG Enflasyon**'a göre "
-            f"**{abs(_fark):.1f} puan {_durum}** "
-            f"(Portföy: {fmt_tr_isaretli(_portfoy_son, 1, yuzde=True)}, "
-            f"ENAG Enflasyon: {fmt_tr_isaretli(_enf_son, 1, yuzde=True)})"
-        )
+        # v2.0.7.455: ENAG verisi portfoyun ilk alisindan SONRA basliyorsa (ilk kayitli ay Agustos 2026) iki getiri
+        # ayni donemi kapsamaz; yanlis "X puan ustunde/altinda" yazilmaz, durum acikca soylenir.
+        _enag_ilk = _seriler["ENAG Enflasyon"].first_valid_index()
+        _portfoy_ilk = _seriler["Portföyünüz"].index[0]
+        if _enag_ilk is not None and _enag_ilk > _portfoy_ilk:
+            st.markdown(
+                f"ENAG verisi **{_enag_ilk.strftime('%d.%m.%Y')}** tarihinden itibaren kayıtlı; portföyünüzün ilk "
+                f"alışı ({_portfoy_ilk.strftime('%d.%m.%Y')}) daha eski olduğu için tüm dönem için kıyas yapılamıyor. "
+                f"{_enag_ilk.strftime('%d.%m.%Y')} tarihinden bugüne ENAG Enflasyon: "
+                f"{fmt_tr_isaretli(_enf_son, 1, yuzde=True)} "
+                f"(Portföy, ilk alıştan bugüne: {fmt_tr_isaretli(_portfoy_son, 1, yuzde=True)})."
+            )
+        else:
+            _fark = _portfoy_son - _enf_son
+            _durum = "üstünde" if _fark >= 0 else "altında"
+            st.markdown(
+                f"Portföyünüz, **ENAG Enflasyon**'a göre "
+                f"**{abs(_fark):.1f} puan {_durum}** "
+                f"(Portföy: {fmt_tr_isaretli(_portfoy_son, 1, yuzde=True)}, "
+                f"ENAG Enflasyon: {fmt_tr_isaretli(_enf_son, 1, yuzde=True)})"
+            )
         if st.session_state.get("_enag_eksik_aylar_uyarisi"):
             st.caption(
                 "ENAG için eksik ay(lar) var, kümülatif hesap bu ayları "

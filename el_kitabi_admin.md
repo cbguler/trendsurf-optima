@@ -591,7 +591,7 @@ Eğer worker.py'nin yerel çıktısını manuel push etmek gerekirse:
 
 # 8. Versiyon Geçmişi (Özet)
 
-### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.454) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
+### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.455) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
 
 Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
 
@@ -673,6 +673,12 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   işlem verisi" başlığı ve "Fonun TEFAS sayfasını aç" düğmesi gösterir.
   Tasfiyedeki fon yalnız azaldığı için öneri üretmez. Hiçbir şey onaysız
   uygulanmaz.
+- **v2.0.7.455 — ENAG başlangıcı Ağustos 2026:** `_enflasyon_gunluk_seri`
+  kayıtlı ilk aydan önceki ayları %0 "eksik ay" saymaz; seri ilk ayın
+  1'inde %0'dan başlar, öncesi NaN. Portföy daha eski başlıyorsa kıyas
+  metni puan farkı vermez. Eksik ay uyarısı artık eksik yoksa temizlenir.
+  Kayıtlı oranlar (kaynaklarla doğrulandı): 2026-08 2,24 / 09 2,10 /
+  10 2,68 / 11 1,74.
 - **v2.0.7.454 — Maden göstergeleri canlidoviz'den:** worker 8 maden
   (`maden_arsiv.CANLIDOVIZ_KODLARI`) için `gosterge_serisi`: canlidoviz 1
   yıllık TL geçmişi arşivden uzunsa o, değilse arşiv (birleştirme yok);

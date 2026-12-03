@@ -57,6 +57,31 @@ def test_grafik_serisi_eylul_katkisi():
        "sicrama tam 1 Ekim'de")
 
 
+def test_ilk_kayitli_aydan_once_sifir_sayilmaz():
+    """v2.0.7.455: portfoy Agustos 2026'dan once basliyorsa onceki aylar %0 eksik ay sayilmaz; seri 1 Agustos'ta
+    %0'dan baslar, oncesi NaN. Gercek kayitli degerler: Agu 2,24 / Eyl 2,10 / Eki 2,68 / Kas 1,74."""
+    f = _seri_fonksiyonu()
+    import datetime as _d
+    gun = pd.date_range("2026-03-02", "2026-12-03")
+
+    class _Tarih(_d.date):
+        @classmethod
+        def today(cls): return _d.date(2026, 12, 3)
+    import datetime
+    orj = datetime.date
+    datetime.date = _Tarih
+    try:
+        oran = {"2026-08": 2.24, "2026-09": 2.10, "2026-10": 2.68, "2026-11": 1.74}
+        s, eksik = f(oran, gun, _d.date(2026, 3, 2))
+    finally:
+        datetime.date = orj
+    ok(eksik == [], f"Mart-Temmuz 'eksik ay' sayilmaz: {eksik}")
+    ok(s.loc[:"2026-07-31"].isna().all() and s.loc["2026-08-01"] == 0.0, "seri 1 Agustos'ta %0'dan baslar, oncesi NaN")
+    beklenen = (1.0224 * 1.0210 * 1.0268 * 1.0174 - 1) * 100
+    ok(abs(s.iloc[-1] - beklenen) < 1e-9, f"3 Aralik: Agu-Kas zincirleme {beklenen:.2f}%")
+    ok(s.first_valid_index() == pd.Timestamp("2026-08-01"), "ilk gecerli gun 1 Agustos (kiyas metni bunu kullanir)")
+
+
 # ── v2.0.7.438: yedek kaynak (Bing Haber) + coklu kaynak onayi + gecikme alarmi ──────────────────────
 def test_cumle_ayiklama_gercek_ifadeler():
     f = E.cumleden_aylik_oran
