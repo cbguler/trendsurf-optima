@@ -156,13 +156,19 @@ aynı anda değerlendirir.
 
 ## 3.2 Öneri Tablosu Sütunları
 
+Sütun sırası (v2.0.7.453): Kategori, Ticker, Optima Skoru, Trend-Risk Puanı,
+Sinyal, 3A Getiri %, 1A Getiri %, Emir Fiyatı, Birim, Tutar. Kategori
+sayfalarındaki tablolar da aynı sırayı izler: Ticker, Ad, Optima Skoru,
+Trend-Risk Puanı, Sinyal, 3A Getiri %, 1A Getiri %, Son Fiyat, RSI.
+
 | **Sütun**    | **Açıklama**                                                                            |
 |------------------|-----------------------------------------------------------------------------------------|
 | Kategori         | BIST, TEFAS, Döviz, Maden, Kripto                                                       |
 | Ticker           | Varlığın işlem sembolü                                                                  |
-| Optima Skoru     | 0-100 arası bileşik puan (yüksek = daha güçlü pozisyon)                                 |
-| Sinyal           | Al / Tut-İzle / Sat (Trend-Risk kuralı, bkz. aşağıdaki tablo)                           |
-| RSI              | Göreceli Güç Endeksi (30 altı aşırı satım, 70 üzeri aşırı alım)                         |
+| Optima Skoru     | 0-100 arası bileşik puan (bilgi amaçlı; Trend-Risk'te seçimi belirlemez)                |
+| Trend-Risk Puanı | Kategori içinde risk başına 3 aylık getiri sırası (en iyi 100); yalnız Trend-Risk'te     |
+| Sinyal           | AL / TUT İZLE / SAT (Trend-Risk kuralı, bkz. aşağıdaki tablo); sütunda ortalı           |
+| 3A Getiri %      | Son 3 aylık fiyat getirisi                                                              |
 | 1A Getiri %      | Son 1 aylık fiyat getirisi                                                              |
 | Emir Fiyatı      | Güncel piyasa fiyatı — limit emir girerken referans alın                                |
 | Birim            | Bütçenize göre önerilen alım adedi/lot                                                  |
@@ -824,10 +830,11 @@ sabit kalır, tekerlek sadece ne kadar geriye gideceğinizi büyütüp
 küçültür. Grafiğin altında, o an gösterilen tarih aralığı ve gün
 sayısı canlı olarak görüntülenir.
 
-Grafiğe TIKLADIĞINIZDA, tekerleğin işlevi tersine döner — bir daha
-tıklayana kadar tekerlek grafiği değil, sayfanın kendisini kaydırır.
-Sağ üstteki küçük etiket ("🔍 Tekerlek: Yakınlaştırma" / "↕️ Tekerlek:
-Sayfa kaydırma") o an hangi modda olduğunuzu gösterir.
+Sayfa ilk açıldığında tekerlek grafiği DEĞİL, sayfayı kaydırır (v2.0.7.453);
+böylece sayfada aşağı inerken grafik yanlışlıkla yakınlaşmaz. Yakınlaştırmak
+için grafiğe bir kez TIKLAYIN; tekrar tıklayınca tekerlek yeniden sayfayı
+kaydırır. Grafiğin sağ altındaki küçük etiket ("Tekerlek: Sayfa kaydırma" /
+"Tekerlek: Yakınlaştırma") o an hangi modda olduğunuzu gösterir.
 
 Grafiğin altındaki **"Grafiği Yorumla"** düğmesi, o an görünen
 dönem için otomatik bir teknik yorum üretir (hareketli ortalama

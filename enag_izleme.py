@@ -226,6 +226,8 @@ def calistir(bugun=None) -> int:
     db.init_db()
     yazilan = 0
     mevcut = db.enag_oranlari_getir()
+    # v2.0.7.453: kayitli oranlar her calistirmada loga yazilir (denetim icin; Bahri "rakamlar yanlis" dedi)
+    print("[enag_izleme] Kayitli aylar: " + ", ".join(f"{k}=%{mevcut[k]}" for k in sorted(mevcut)))
     eksik = _eksik_aylar(mevcut, bugun)
     if eksik:
         print(f"[enag_izleme] Eksik ay(lar): {eksik} - haber kaynaklari (Bing Haber + Google Haberler, "
