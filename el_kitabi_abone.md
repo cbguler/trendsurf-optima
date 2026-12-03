@@ -638,6 +638,13 @@ Tüm İşlem Geçmişi tablosunda bir kayıt seçtiğinizde:
 
 ## 4.5 Getiri Kıyaslaması ve ENAG Enflasyonu
 
+Kıyaslama araçlarının (BIST 100, Altın, Dolar/TL ve portföydeki
+varlıklar) başlangıç değeri, portföyünüzün ilk alış gününe kadarki SON
+kapanıştır (v2.0.7.457). İlk alış tatile ya da hafta sonuna denk geldiyse
+bir önceki iş gününün kapanışı alınır: örneğin 29 Ekim 2026 (tatil)
+başlangıcında BIST 100'ün bazı 28 Ekim kapanışıdır (11.165), 30 Ekim
+değil.
+
 Portföyüm sayfasındaki getiri kıyaslaması grafiğinde kalın kırmızı çizgi
 **ENAG Enflasyon**'dur (Enflasyon Araştırma Grubu'nun aylık E-TÜFE
 oranlarının bileşik toplamı). Oranlar her ay otomatik alınır: aynı oranı
