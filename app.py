@@ -5942,8 +5942,14 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
         if _ilk is not None and _ilk > _l["alis"] and _l["alis"] < _son_gun:
             _gec_baslayan.append((_l["ticker"], _ilk))
     _gec_baslayan = sorted({(t, i) for t, i in _gec_baslayan})
+    # v2.0.7.464 (Bahri: "Hesabimin ilk alisi Nisan ayinda miydi?"): baslangici belirleyen kayit gosterilir
+    _ilk_lotlar = sorted([_l for _l in _lotlar if _hesap_bas is not None and _l["alis"] == _hesap_bas],
+                         key=lambda _l: _l["ticker"])
+    _ilk_kayit = [(_l["ticker"], "satış kaydı (satış " + _l["satis"].strftime("%d.%m.%Y") + ")"
+                   if _l["satis"] is not None else "açık pozisyon") for _l in _ilk_lotlar]
     _sonuc = {"Portföyünüz": _portfoy_getiri,
               "__bilgi": {"baslangic": _baslangic, "ortuk": _hg_bilgi["ortuk_para_yatirma"],
+                          "ilk_kayit": _ilk_kayit,
                           "ortuk_eslesmeyen": _hg_bilgi.get("ortuk_eslesmeyen", 0.0),
                           "fiyatsiz": _hg_bilgi["fiyatsiz"], "gec_baslayan": _gec_baslayan}}
 
@@ -6241,6 +6247,10 @@ def _render_karsilastirma(_cur_user, portfolio):
         "getirisidir**: kapanan işlemler dahildir, para yatırma/çekme ve yeni alım çizgiyi sıçratmaz (yalnız "
         "fiyat hareketleri getiri sayılır)."
     )
+    if _hg_bilgi.get("ilk_kayit"):
+        st.caption("Hesabın başlangıcı " + (_hb.strftime('%d.%m.%Y') if _hb else "-") + ": "
+                   + "; ".join(f"{t} alışı ({k})" for t, k in _hg_bilgi["ilk_kayit"])
+                   + ". Tarih yanlışsa Tüm İşlem Geçmişi'nden ilgili kaydın alış tarihini düzeltebilirsiniz.")
     if _hg_bilgi.get("ortuk", 0) > 0.5:
         # v2.0.7.463: toplam ile sonradan kaydedilen para yatirmalarla eslesmeyen kisim ayri yazilir
         _esl = _hg_bilgi.get("ortuk_eslesmeyen", 0.0)
@@ -7806,6 +7816,7 @@ elif page=="Portföyüm":
 
     # Tablo verisi
     _pf_rows = []
+    _tr_cache_pf = {}   # v2.0.7.464: kategori -> {ticker: Trend-Risk puani}
     _id_map  = {}
     for pos in portfolio:
         _tkr  = pos["ticker"]
@@ -7870,6 +7881,15 @@ elif page=="Portföyüm":
 
         _id_map[_tkr + "_" + str(pos["id"])] = pos["id"]
         _kz_tl = _toplam - (_adet * _alis)
+        # v2.0.7.464 (Bahri): Optima'nin yanina Trend-Risk puani (Ana Sayfa ile ayni fonksiyon; yalniz uygun adaylarda)
+        _kat_pf = pos.get("asset_type", "BIST") or "BIST"
+        if _kat_pf not in _tr_cache_pf:
+            try:
+                from portfoy_optimizasyon import trend_risk_puanlari as _trp_f
+                _tr_cache_pf[_kat_pf] = _trp_f(df_uni, _kat_pf)
+            except Exception:
+                _tr_cache_pf[_kat_pf] = {}
+        _tr_v = _tr_cache_pf[_kat_pf].get(str(_tkr))
         _pf_rows.append({
             "Ticker":       _tkr,
             "Tarih":        _tg,
@@ -7881,6 +7901,7 @@ elif page=="Portföyüm":
             "K/Z":          round(_kz_tl, 2),
             "K/Z %":        _kz_pct,
             "Skor":         _skor,
+            "Trend-Risk":   _tr_v,
             "Sinyal":       _sig_lbl,
             "_id":          pos["id"],
             "_asset_type":  pos.get("asset_type","BIST") or "BIST",
@@ -7915,6 +7936,8 @@ elif page=="Portföyüm":
     df_show["K/Z"]    = df_show["K/Z"].apply(lambda v: _fmt_tr_isaretli(v, 2))
     df_show["K/Z %"]  = df_show["K/Z %"].apply(lambda v: _fmt_tr_isaretli(v, 2, yuzde=True))
     df_show["Skor"]   = df_show["Skor"].apply(lambda v: fmt_tr(v, 1))
+    df_show["Trend-Risk"] = df_show["Trend-Risk"].apply(
+        lambda v: fmt_tr(v, 1) if v is not None and v == v else "")   # v2.0.7.464: uygun aday degilse bos
 
     # v2.0.7.30 - K/Z ve K/Z % sutunlarina pozitif/negatif renk kodlamasi
     # (Bahri'nin talebi): pozitif yesil, negatif kirmizi. st.dataframe bir
@@ -7942,12 +7965,12 @@ elif page=="Portföyüm":
     try:
         df_show_styled = df_show.style.map(_kz_renk, subset=["K/Z", "K/Z %"]) \
                                        .map(_sinyal_renk_stil, subset=["Sinyal"]) \
-                                       .map(_sayi_saga_yasla, subset=["Miktar", "Alış", "Güncel", "Toplam", "Skor"])
+                                       .map(_sayi_saga_yasla, subset=["Miktar", "Alış", "Güncel", "Toplam", "Skor", "Trend-Risk"])
     except AttributeError:
         # eski pandas surumlerinde .map yok, .applymap kullan
         df_show_styled = df_show.style.applymap(_kz_renk, subset=["K/Z", "K/Z %"]) \
                                        .applymap(_sinyal_renk_stil, subset=["Sinyal"]) \
-                                       .applymap(_sayi_saga_yasla, subset=["Miktar", "Alış", "Güncel", "Toplam", "Skor"])
+                                       .applymap(_sayi_saga_yasla, subset=["Miktar", "Alış", "Güncel", "Toplam", "Skor", "Trend-Risk"])
 
     # st.dataframe — Daraltilmis sutunlar + Sinyal eklendi
     _event = st.dataframe(
@@ -7973,11 +7996,17 @@ elif page=="Portföyüm":
             "Toplam": st.column_config.TextColumn(width="small", alignment="right", help="Pozisyon toplam değeri (TL)"),
             "K/Z":    st.column_config.TextColumn(width="small", alignment="right", help="Kâr/Zarar (TL) — Toplam − Alış maliyeti"),
             "K/Z %":  st.column_config.TextColumn(width="small", alignment="right", help="Kâr/Zarar yüzdesi"),
+            # v2.0.7.464 (Bahri): basliklar "Optima" ve "Trend-Risk"; Sinyal ortali (v2.0.7.453 karari bu tabloya da)
             "Skor":   st.column_config.TextColumn(
-                "Optima Skor", width="small", alignment="right", help="Optima Skoru (0-100)"),
+                "Optima", width="small", alignment="right",
+                help="Optima Skoru (0-100): varlığın genel durumu ve uyarıları; seçimi/sinyali belirlemez."),
+            "Trend-Risk": st.column_config.TextColumn(
+                "Trend-Risk", width="small", alignment="right",
+                help="Trend-Risk Puanı: kategorisindeki uygun adaylar içinde risk başına 3 aylık getiri sırası "
+                     "(en iyi 100). Boşsa varlık şu an Trend-Risk'e uygun değil (AL sinyalinde değil)."),
             "Sinyal": st.column_config.TextColumn(
-                width=120,
-                help="Hızlı tahmin (RSI + Ret1M + Vol). Detaylı sinyal için satıra tıklayın."),
+                width=120, alignment="center",
+                help="AL / SAT / TUT İZLE (Trend-Risk kuralı). Detay için satırı seçin."),
         }
     )
 
@@ -8034,10 +8063,13 @@ elif page=="Portföyüm":
     # Streamlit ek alani TAM PIKSELE yuvarlar (asagi) ve tablo kenarligi ~2 px yer kaplar: gercek e =
     # floor((tablo - 877) / 11). CSS round(down, ...) bunu birebir yapar (Chrome 125+/Safari/Firefox 118+);
     # eski tarayicilar icin ikinci bildirim gecersiz sayilir ve yuvarlamasiz ilk bildirim gecerli kalir (<=3 px sapma).
+    # v2.0.7.464: Trend-Risk sutunu eklendi (12 sutun) ve Alis/Guncel'in v2.0.7.443'ten beri 92 piksel olan genisligi
+    # alt satira da islendi (eskiden 75 kalmisti). Ham toplam: 33 + 951 + 2 (kenarlik) = 986.
     def _sutunlar(ek):
-        return "33px " + " ".join(f"calc({_ham}px + {ek})" for _ham in (79, 75, 64, 54, 75, 75, 75, 75, 75, 75, 120))
-    _grid_stil = (f"grid-template-columns:{_sutunlar('max(0px, (100% - 877px) / 11)')};"
-                  f"grid-template-columns:{_sutunlar('max(0px, round(down, (100% - 877px) / 11, 1px))')};")
+        return "33px " + " ".join(f"calc({_ham}px + {ek})"
+                                  for _ham in (79, 75, 64, 54, 92, 92, 75, 75, 75, 75, 75, 120))
+    _grid_stil = (f"grid-template-columns:{_sutunlar('max(0px, (100% - 986px) / 12)')};"
+                  f"grid-template-columns:{_sutunlar('max(0px, round(down, (100% - 986px) / 12, 1px))')};")
     st.markdown(
         f"<div style='border-top:2px solid #2c3e6b;padding-top:6px;margin-top:6px;'></div>"
         f"<div style='display:grid;{_grid_stil}padding:2px 0 8px 0;overflow:hidden;'>"

@@ -550,7 +550,8 @@ sıfır).</p></td>
 | Toplam Değer | Adet × Güncel Fiyat                   |
 | K/Z (TL)     | Toplam Değer − (Adet × Alış)          |
 | K/Z %        | (Güncel − Alış) / Alış × 100          |
-| Optima Skor  | Varlığın genel durum ve uyarı puanı (0-100); sinyali belirlemez |
+| Optima       | Optima Skoru: varlığın genel durum ve uyarı puanı (0-100); sinyali belirlemez |
+| Trend-Risk   | Trend-Risk Puanı (Ana Sayfa ile aynı hesap); boşsa varlık şu an Trend-Risk'e uygun değil (v2.0.7.464) |
 | Alış Tarihi  | Pozisyonu açtığınız gün               |
 
 Bir pozisyona tıkladığınızda açılan detay grafiği, BIST detay
@@ -666,6 +667,9 @@ bugüne uzanır. Her gün hesabın değeri (nakit + o gün elde tutulan
 varlıkların kapanış değeri) bir önceki güne göre karşılaştırılır; para
 yatırma ve çekme getiri sayılmaz. Bu yüzden:
 
+- Grafiğin altında hesabın başlangıcını belirleyen kayıt (varlık, açık
+  pozisyon mu satış kaydı mı) yazılır; tarih yanlışsa Tüm İşlem
+  Geçmişi'nden o kaydın alış tarihini düzeltebilirsiniz.
 - Satılmış varlıkların kârı/zararı çizgide kalır (örneğin bir fondan
   elde edilen kâr, satıldıktan sonra kaybolmaz).
 - Yeni bir alım ya da para yatırma çizgiyi sıçratmaz. Eski yöntem

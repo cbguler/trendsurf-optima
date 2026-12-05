@@ -591,7 +591,7 @@ Eğer worker.py'nin yerel çıktısını manuel push etmek gerekirse:
 
 # 8. Versiyon Geçmişi (Özet)
 
-### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.462) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
+### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.464) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
 
 Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
 
@@ -673,6 +673,10 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   işlem verisi" başlığı ve "Fonun TEFAS sayfasını aç" düğmesi gösterir.
   Tasfiyedeki fon yalnız azaldığı için öneri üretmez. Hiçbir şey onaysız
   uygulanmaz.
+- **v2.0.7.464 — Portföy tablosu Trend-Risk:** sütunlar "Optima" ve "Trend-Risk"
+  (`trend_risk_puanlari`, kategori başına önbellek), Sinyal ortalı; toplam satırı
+  ızgarası 12 sütun ve Alış/Güncel 92 px (986 px ham). Getiri grafiği notu hesabın
+  başlangıcını belirleyen kaydı yazar.
 - **v2.0.7.462 — Hesap düzeyinde zaman ağırlıklı getiri:** yeni
   `hesap_getirisi.py` (`lotlar`, `baslangic_tarihi`, `zaman_agirlikli_getiri`;
   Streamlit/DB yok). `_kiyaslama_gunluk_serileri(portfolio, satislar, sermaye)`
