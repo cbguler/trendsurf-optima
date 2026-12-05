@@ -5678,13 +5678,12 @@ def _render_sermaye_nakit_ozeti(_cur_user, portfolio, guncel_varlik_degeri):
             f"Nakit bakiyeniz **-{fmt_tr(_eksik_tl)} ₺**: alışların toplamı, yatırdığınız sermaye ve satış "
             "gelirlerinden fazla. Gerçekte bir varlık, hesapta para olmadan alınamaz; muhtemelen bir para "
             "yatırma kaydı eksik. Eksik tutarı sermaye girişi olarak kaydedebilirsiniz.")
-        _ek1, _ek2 = st.columns([1, 2])
+        _ek1, _ek2 = st.columns([1, 2], vertical_alignment="bottom")   # v2.0.7.461: dugme tarih kutusuyla hizali
         with _ek1:
             _ek_tarih = st.date_input("Para yatırma tarihi", key="cap_eksik_tarih", format="DD.MM.YYYY",
                                       help="Paranın hesaba gerçekte yatırıldığı tarih (bilmiyorsanız eksiğin "
                                            "oluştuğu alım tarihini seçin).")
         with _ek2:
-            st.write("")
             if st.button(f"Eksik {fmt_tr(_eksik_tl)} ₺'yi para yatırma olarak kaydet", key="cap_eksik_btn"):
                 _r = add_capital_tx(_cur_user["id"], "DEPOSIT", _eksik_tl, _ek_tarih.strftime("%Y-%m-%d"),
                                     "Eksik sermaye tamamlama (negatif nakit)")
