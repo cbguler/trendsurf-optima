@@ -5645,19 +5645,54 @@ def _render_sermaye_nakit_ozeti(_cur_user, portfolio, guncel_varlik_degeri):
 
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric("Net Yatırılan Sermaye", f"{fmt_tr(_hesap['net_sermaye'])} ₺")
-    m2.metric("Nakit Bakiye", f"{fmt_tr(_hesap['nakit_bakiye'])} ₺")
+    # v2.0.7.460: nakit = kullanilabilir + valorde bekleyen satis parasi
+    if _hesap.get("valorde_bekleyen", 0) > 0:
+        m2.metric("Kullanılabilir Nakit", f"{fmt_tr(_hesap['kullanilabilir_nakit'])} ₺",
+                  delta=f"Valörde bekleyen: {fmt_tr(_hesap['valorde_bekleyen'])} ₺", delta_color="off",
+                  help="Satış parasının henüz hesaba geçmemiş kısmı ayrı gösterilir; hesaba geçince "
+                       "kullanılabilir nakde eklenir. Toplam nakit = kullanılabilir + valörde bekleyen.")
+    else:
+        m2.metric("Kullanılabilir Nakit", f"{fmt_tr(_hesap['nakit_bakiye'])} ₺")
     m3.metric("Güncel Varlık Değeri", f"{fmt_tr(guncel_varlik_degeri)} ₺")
     m4.metric("Toplam Servet (Nakit+Varlık)", f"{fmt_tr(_toplam_servet)} ₺")
     m5.metric("Toplam Getiri",
               f"{'+' if _toplam_getiri_tl >= 0 else ''}{fmt_tr(_toplam_getiri_tl)} ₺",
               delta=f"{'+' if _toplam_getiri_pct >= 0 else ''}{fmt_tr(_toplam_getiri_pct)}%")
 
-    if _hesap["nakit_bakiye"] < 0:
-        st.caption(
-            "Nakit bakiyeniz negatif — yatırdığınız sermayeden daha fazlasını "
-            "varlığa yatırmışsınız görünüyor (ör. kâr üstüne tekrar yatırım, "
-            "ya da henüz kaydedilmemiş bir mevduat olabilir). Bu bilinçli "
-            "olarak engellenmiyor, gerçek durumu yansıtması için.")
+    # v2.0.7.460: valorde bekleyen satislar
+    if _hesap.get("valorde_bekleyen", 0) > 0:
+        from portfolio_ledger import valorde_bekleyen_satislar
+        _bek = valorde_bekleyen_satislar(_sales_df_ozet)
+        if not _bek.empty:
+            st.caption("Valörde bekleyen satış parası: " + "; ".join(
+                f"{r['Ticker']} {fmt_tr(r['Net Hasılat'])} ₺ → {r['Hesaba Geçiş'].strftime('%d.%m.%Y')}"
+                for _, r in _bek.iterrows())
+                + ". Bu para hesaba geçmeden yeni alımda kullanılamaz (BIST T+2, fonlarda fon bazında "
+                  "Takasbank listesi; resmi tatiller bir gün kaydırabilir).")
+
+    # v2.0.7.460 (Bahri: "portföye ekstra para koymamız gerekiyor, bunu sistem sorabilir"): negatif nakit
+    # kaydedilmemis bir para yatirmadir; tek tikla sermaye girisi olarak kaydedilebilir.
+    if _hesap["nakit_bakiye"] < -0.005:
+        _eksik_tl = round(-_hesap["nakit_bakiye"], 2)
+        st.warning(
+            f"Nakit bakiyeniz **-{fmt_tr(_eksik_tl)} ₺**: alışların toplamı, yatırdığınız sermaye ve satış "
+            "gelirlerinden fazla. Gerçekte bir varlık, hesapta para olmadan alınamaz; muhtemelen bir para "
+            "yatırma kaydı eksik. Eksik tutarı sermaye girişi olarak kaydedebilirsiniz.")
+        _ek1, _ek2 = st.columns([1, 2])
+        with _ek1:
+            _ek_tarih = st.date_input("Para yatırma tarihi", key="cap_eksik_tarih", format="DD.MM.YYYY",
+                                      help="Paranın hesaba gerçekte yatırıldığı tarih (bilmiyorsanız eksiğin "
+                                           "oluştuğu alım tarihini seçin).")
+        with _ek2:
+            st.write("")
+            if st.button(f"Eksik {fmt_tr(_eksik_tl)} ₺'yi para yatırma olarak kaydet", key="cap_eksik_btn"):
+                _r = add_capital_tx(_cur_user["id"], "DEPOSIT", _eksik_tl, _ek_tarih.strftime("%Y-%m-%d"),
+                                    "Eksik sermaye tamamlama (negatif nakit)")
+                if _r["basari"]:
+                    st.success("Para yatırma kaydedildi.")
+                    st.rerun()
+                else:
+                    st.error(_r["hata"])
 
     if _cap_df.empty:
         st.caption("Henüz bir sermaye hareketi (mevduat/çekim) kaydı yok. "
@@ -7604,13 +7639,68 @@ elif page=="Portföyüm":
                                         placeholder="Örn: İlk alım, uzun vadeli")
                 if st.button("EKLE", width='stretch', key="pf_ekle"):
                     if pa > 0:
+                        # v2.0.7.460 (Bahri): satis parasi gelmeden / nakit olmadan alim yapilamaz; nakit
+                        # yetmiyorsa sistem sorar (ek sermaye mi, yine de kaydet mi, vazgec mi).
+                        _alim = {"pt": pt, "pa": pa, "pm": pm, "kat": pt_cat, "not": pf_note,
+                                 "tarih": satin_tarih.strftime("%Y-%m-%d"), "birim": unit_type}
+                        try:
+                            from portfolio_ledger import get_cash_balance, alim_nakit_kontrolu
+                            _kont = alim_nakit_kontrolu(pa * pm, get_cash_balance(_cur_user["id"],
+                                                                                   portfolio_rows=portfolio))
+                        except Exception:
+                            _kont = {"eksik": 0}
+                        if _kont.get("eksik", 0) > 0.005:
+                            st.session_state["pf_bekleyen_alim"] = {**_alim, **_kont}
+                            st.rerun()
                         add_portfolio_item(pt, pa, pm, asset_type=pt_cat, note=pf_note,
-                                           purchase_date=satin_tarih.strftime("%Y-%m-%d"),
-                                           unit_type=unit_type)
+                                           purchase_date=_alim["tarih"], unit_type=unit_type)
                         st.success(f"{pt} eklendi — {fmt_tr(pa,4)} {unit_type} @ {fmt_tr(pm,4)} TL")
                         st.rerun()
                     else:
                         st.warning("Birim 0'dan büyük olmalı.")
+
+            # v2.0.7.460: nakit yetmeyen alim icin onay adimi
+            _ba = st.session_state.get("pf_bekleyen_alim")
+            if _ba:
+                _metin = (f"**{_ba['pt']}** alımı **{fmt_tr(_ba['tutar'])} ₺** tutuyor; kullanılabilir nakit "
+                          f"**{fmt_tr(_ba['kullanilabilir'])} ₺**")
+                if _ba.get("bekleyen", 0) > 0:
+                    _metin += f" (ayrıca valörde bekleyen satış parası **{fmt_tr(_ba['bekleyen'])} ₺**)"
+                _metin += f". Eksik: **{fmt_tr(_ba['eksik'])} ₺**"
+                if _ba.get("kullanilabilir", 0) < 0:
+                    _metin += " (nakit bakiyenin mevcut eksisi dahil)"
+                _metin += "."
+                if _ba.get("bekleyen", 0) > 0 and _ba.get("sermaye_eksigi", 0) <= 0.005:
+                    _metin += (" Bekleyen satış parası hesaba geçince alım karşılanıyor; gerçekte bu alım o "
+                               "tarihe kadar yapılamaz. Alış tarihini paranın hesaba geçtiği güne göre girin.")
+                st.warning(_metin)
+                _ek = _ba.get("sermaye_eksigi", 0) if _ba.get("bekleyen", 0) > 0 else _ba["eksik"]
+                _b1, _b2, _b3 = st.columns(3)
+                with _b1:
+                    if _ek > 0.005 and st.button(f"Eksik {fmt_tr(_ek)} ₺'yi para yatırma olarak kaydet ve ekle",
+                                                 key="pf_alim_sermaye", width='stretch'):
+                        from portfolio_ledger import add_capital_tx
+                        _r = add_capital_tx(_cur_user["id"], "DEPOSIT", _ek, _ba["tarih"],
+                                            f"{_ba['pt']} alımı için ek sermaye")
+                        if _r["basari"]:
+                            add_portfolio_item(_ba["pt"], _ba["pa"], _ba["pm"], asset_type=_ba["kat"],
+                                               note=_ba["not"], purchase_date=_ba["tarih"], unit_type=_ba["birim"])
+                            st.session_state.pop("pf_bekleyen_alim", None)
+                            st.success(f"{fmt_tr(_ek)} ₺ para yatırma ve {_ba['pt']} alımı kaydedildi.")
+                            st.rerun()
+                        else:
+                            st.error(_r["hata"])
+                with _b2:
+                    if st.button("Sermaye kaydetmeden ekle", key="pf_alim_zorla", width='stretch'):
+                        add_portfolio_item(_ba["pt"], _ba["pa"], _ba["pm"], asset_type=_ba["kat"],
+                                           note=_ba["not"], purchase_date=_ba["tarih"], unit_type=_ba["birim"])
+                        st.session_state.pop("pf_bekleyen_alim", None)
+                        st.success(f"{_ba['pt']} eklendi (nakit bakiye eksiye düşebilir).")
+                        st.rerun()
+                with _b3:
+                    if st.button("Vazgeç", key="pf_alim_vazgec", width='stretch'):
+                        st.session_state.pop("pf_bekleyen_alim", None)
+                        st.rerun()
 
     if not portfolio:
         st.info("Henüz pozisyon yok. Yukarıdan ekleyebilirsin.")
