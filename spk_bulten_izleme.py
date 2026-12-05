@@ -833,6 +833,9 @@ def calistir(yil=None, kuru=False, bugun=None, ilk_gun=ILK_CALISMA_GUN, maks_bul
         except Exception as e:
             log(f"Gecmis dolgu HATA {type(e).__name__}: {str(e)[:160]} - canli tarama devam ediyor.")
     aktif = db_mod.get_aktif_piyasa_tedbirleri()
+    # 5 Aralik 2026: aktif kurallar denetim icin loga yazilir (geri test haric listesi)
+    for _k in aktif or []:
+        print(f"[tedbir-aktif] {_k.get('eslesme_turu')}|{_k.get('deger')}|{_k.get('kategori')}|{_k.get('tedbir_turu')}|{str(_k.get('kaynak_aciklama') or '')[:80]}")
     # v2.0.7.367: tek sorguyla islenmis bultenler (eskiden bulten basina ayri baglanti: 30 baglanti ~35 sn)
     if hasattr(db_mod, "spk_islenmis_bultenler"):
         islenmis = db_mod.spk_islenmis_bultenler()
