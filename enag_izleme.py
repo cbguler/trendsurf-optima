@@ -219,6 +219,31 @@ def haberlerden_tamamla(eksik: list, bugun) -> dict:
     return {k: v for k, v in kaynaklar_arasi_karar([g for g in gozlem if g[0] in eksik]).items()}
 
 
+# v2.0.7.465 (5 Aralik 2026, Bahri: "yatirim nisan ayinda basliyor ise ... ENAG oranlarinin da nisandaki degerleri
+# ile grafige girmesi gerekir"): hesabin ilk alisi 01.04.2026; ENAG kaydi Agustos 2026'dan basliyordu (haber
+# kaynaklari yalniz son aylari arar). Nisan-Temmuz 2026 aylik oranlari TEK SEFERLIK, kaynakli doldurulur (Bahri'nin
+# 3 Aralik "secenek 1" karari: coklu kaynakla dogrulanmis gecmis). Kayitli bir ayin uzerine ASLA yazilmaz.
+#   2026-04 %5,07  haber3 "ENAG Nisan 2026 Enflasyonu Aylik Degisim %5,07"; t24 (5 Haz 2026); Finansopia; Kocaeli Denge
+#   2026-05 %2,16  t24 (5 Haz 2026); Sozcu (5 Haz 2026); Yozgat Hakimiyet; Habere Guven; haber3
+#   2026-06 %1,94  t24 (3 Tem 2026); haber3; Finansopia
+#   2026-07 %3,07  Euronews (3 Agu 2026); Mynet Finans; Karar; Evrensel; CNN Turk Finans; ENAG X paylasimi
+DOGRULANMIS_GECMIS = {"2026-04": 5.07, "2026-05": 2.16, "2026-06": 1.94, "2026-07": 3.07}
+
+
+def gecmisi_tamamla(db_mod, mevcut: dict, log=print) -> int:
+    """DOGRULANMIS_GECMIS'te olup kayitta olmayan aylari yazar (var olanin uzerine yazmaz). Yazilan sayisi."""
+    n = 0
+    for k, oran in sorted(DOGRULANMIS_GECMIS.items()):
+        if k in (mevcut or {}):
+            continue
+        if db_mod.enag_oran_kaydet(k, oran):
+            log(f"[enag_izleme] GECMIS KAYDEDILDI: {k} -> %{oran} (tek seferlik, kaynakli; bkz. DOGRULANMIS_GECMIS)")
+            n += 1
+        else:
+            log(f"[enag_izleme] GECMIS KAYIT BASARISIZ: {k} -> %{oran}")
+    return n
+
+
 def calistir(bugun=None) -> int:
     """0: tamam. 1: onceki ayin ENAG orani ayin 10'undan sonra HALA yok (is kirmizi biter, GitHub bildirir)."""
     bugun = bugun or datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).date()
@@ -226,6 +251,9 @@ def calistir(bugun=None) -> int:
     db.init_db()
     yazilan = 0
     mevcut = db.enag_oranlari_getir()
+    yazilan += gecmisi_tamamla(db, mevcut)          # v2.0.7.465
+    if yazilan:
+        mevcut = db.enag_oranlari_getir()
     # v2.0.7.453: kayitli oranlar her calistirmada loga yazilir (denetim icin; Bahri "rakamlar yanlis" dedi)
     print("[enag_izleme] Kayitli aylar: " + ", ".join(f"{k}=%{mevcut[k]}" for k in sorted(mevcut)))
     eksik = _eksik_aylar(mevcut, bugun)

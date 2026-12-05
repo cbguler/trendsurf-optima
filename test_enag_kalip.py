@@ -111,6 +111,23 @@ def test_kismi_baslangic_ayi_ve_gunluk_artis():
     ok(bool((kas.diff().dropna() > 0).all()), "Kasim boyunca cizgi her gun artar")
 
 
+def test_gecmis_tamamlama_uzerine_yazmaz():
+    """v2.0.7.465: Nisan-Temmuz 2026 tek seferlik kaynakli dolgu; kayitli ay korunur."""
+    import enag_izleme as E
+
+    class _DB:
+        def __init__(self): self.d = {"2026-07": 3.07, "2026-08": 2.24}
+        def enag_oran_kaydet(self, k, o): self.d[k] = o; return True
+    db_ = _DB()
+    n = E.gecmisi_tamamla(db_, dict(db_.d), log=lambda m: None)
+    ok(n == 3 and db_.d["2026-04"] == 5.07 and db_.d["2026-05"] == 2.16 and db_.d["2026-06"] == 1.94,
+       f"Nisan-Haziran yazildi, Temmuz zaten vardi: {n}")
+    ok(E.gecmisi_tamamla(db_, dict(db_.d), log=lambda m: None) == 0, "ikinci calistirmada yazmaz")
+    db2 = _DB(); db2.d["2026-05"] = 9.99
+    E.gecmisi_tamamla(db2, dict(db2.d), log=lambda m: None)
+    ok(db2.d["2026-05"] == 9.99, "kayitli ayin uzerine yazmaz")
+
+
 # ── v2.0.7.438: yedek kaynak (Bing Haber) + coklu kaynak onayi + gecikme alarmi ──────────────────────
 def test_cumle_ayiklama_gercek_ifadeler():
     f = E.cumleden_aylik_oran
@@ -193,11 +210,12 @@ def _akis(sayfalar, kayit0, bugun, istekler=None):
         if "bing.com/news" in url:
             return _Cevap(sayfalar.get("bing", ""), 200 if "bing" in sayfalar else 503)
         return _Cevap("", 403)                      # Halk TV: Cloudflare 403 (gercek durum)
-    E.requests.get, E.db = get, SahteDb
+    orj_gecmis = E.DOGRULANMIS_GECMIS
+    E.requests.get, E.db, E.DOGRULANMIS_GECMIS = get, SahteDb, {}   # v2.0.7.465: haber akisi tek basina sinanir
     try:
         kod = E.calistir(bugun)
     finally:
-        E.requests.get, E.db = orj_get, orj_db
+        E.requests.get, E.db, E.DOGRULANMIS_GECMIS = orj_get, orj_db, orj_gecmis
     return kod, yazilan, kayit
 
 
