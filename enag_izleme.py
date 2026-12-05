@@ -244,6 +244,46 @@ def gecmisi_tamamla(db_mod, mevcut: dict, log=print) -> int:
     return n
 
 
+# ── v2.0.7.467 (5 Aralik 2026, Bahri: "ENAG verilerini X'ten alabilirsin https://x.com/ENAGRUP") ──────────────
+# ENAG'in KENDI hesabi birincil kaynaktir: profil sayfasi son gonderilerin tam metnini sunucu tarafinda (JSON
+# icinde "full_text") veriyor; giris gerekmeden duz istekle okunabildi (5 Aralik: Kasim %1,74 TR, Ekim 2.68% EN).
+# Kalip: "E-TUFE), <Ay> <Yil> doneminde %X,XX oraninda" ve Ingilizce "increased by X.XX% in <Month> <Year>".
+# ENAG'in kendi aciklamasi oldugu icin tek basina yeterli; TR ve EN metin ayni ay icin farkli oran verirse o ay
+# YAZILMAZ. Kayitli ayin uzerine yazmaz; kayitliyla celisirse yalniz loga uyari. X'e ulasilamazsa haber yontemi.
+X_PROFIL_URL = "https://x.com/ENAGRUP"
+_EN_AYLAR = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+             "november", "december"]
+_X_TR_DESENI = re.compile(r"E-T[ÜU]FE\)?,?\s+(\w+)\s+(20\d\d)\s+d[öo]neminde\s+%\s?(\d+[.,]\d+)\s+oran", re.IGNORECASE)
+_X_EN_DESENI = re.compile(r"increased by\s+(\d+[.,]\d+)\s?%\s+in\s+([A-Za-z]+)\s+(20\d\d)", re.IGNORECASE)
+
+
+def x_metninden_oranlar(metin: str) -> dict:
+    """ENAG X sayfa metni -> {"YYYY-MM": oran}. TR/EN celiskisi olan ay atlanir."""
+    adaylar = {}
+    for ay, yil, oran in _X_TR_DESENI.findall(metin or ""):
+        no = _ay_no_bul(ay)
+        if no:
+            adaylar.setdefault(f"{int(yil):04d}-{no:02d}", set()).add(round(float(oran.replace(",", ".")), 2))
+    for oran, ay, yil in _X_EN_DESENI.findall(metin or ""):
+        a = ay.lower()
+        if a in _EN_AYLAR:
+            adaylar.setdefault(f"{int(yil):04d}-{_EN_AYLAR.index(a) + 1:02d}", set()).add(
+                round(float(oran.replace(",", ".")), 2))
+    return {k: next(iter(v)) for k, v in adaylar.items() if len(v) == 1 and 0 < next(iter(v)) < 30}
+
+
+def x_oranlari_cek(get=None):
+    """({"YYYY-MM": oran}, hata). get: test icin requests.get yerine."""
+    try:
+        r = (get or requests.get)(X_PROFIL_URL, headers=_HEADERS, timeout=20)
+        if r.status_code != 200:
+            return {}, f"HTTP {r.status_code}"
+        bulunan = x_metninden_oranlar(r.text)
+        return bulunan, (None if bulunan else "sayfada E-TUFE gonderisi bulunamadi")
+    except Exception as e:
+        return {}, f"{type(e).__name__}: {e}"
+
+
 def calistir(bugun=None) -> int:
     """0: tamam. 1: onceki ayin ENAG orani ayin 10'undan sonra HALA yok (is kirmizi biter, GitHub bildirir)."""
     bugun = bugun or datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).date()
@@ -257,6 +297,22 @@ def calistir(bugun=None) -> int:
     # v2.0.7.453: kayitli oranlar her calistirmada loga yazilir (denetim icin; Bahri "rakamlar yanlis" dedi)
     print("[enag_izleme] Kayitli aylar: " + ", ".join(f"{k}=%{mevcut[k]}" for k in sorted(mevcut)))
     eksik = _eksik_aylar(mevcut, bugun)
+    # v2.0.7.467: once ENAG'in kendi X hesabi (birincil kaynak)
+    x_oran, x_hata = x_oranlari_cek()
+    if x_hata:
+        print(f"[enag_izleme] X ({X_PROFIL_URL}): {x_hata}")
+    else:
+        print("[enag_izleme] X'te bulunan: " + ", ".join(f"{k}=%{v}" for k, v in sorted(x_oran.items())))
+    for k, oran in sorted(x_oran.items()):
+        if k in mevcut and abs(float(mevcut[k]) - oran) > 0.005:
+            print(f"::warning::ENAG {k}: kayitli %{mevcut[k]}, ENAG X hesabi %{oran} - kayit degistirilmedi, kontrol edin")
+        elif k in eksik:
+            if db.enag_oran_kaydet(k, oran):
+                print(f"[enag_izleme] KAYDEDILDI: {k} -> %{oran} (ENAG X hesabi, birincil kaynak)")
+                yazilan += 1
+                eksik = [e for e in eksik if e != k]
+            else:
+                print(f"[enag_izleme] KAYIT BASARISIZ: {k} -> %{oran}")
     if eksik:
         print(f"[enag_izleme] Eksik ay(lar): {eksik} - haber kaynaklari (Bing Haber + Google Haberler, "
               f"en az {_MIN_BAGIMSIZ_KAYNAK} bagimsiz site) taraniyor.")

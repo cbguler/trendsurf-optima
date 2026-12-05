@@ -111,6 +111,28 @@ def test_kismi_baslangic_ayi_ve_gunluk_artis():
     ok(bool((kas.diff().dropna() > 0).all()), "Kasim boyunca cizgi her gun artar")
 
 
+def test_x_gonderisi_ayiklama():
+    """v2.0.7.467: ENAG X hesabi (birincil kaynak) - gercek sayfadaki metin bicimi (5 Aralik 2026)."""
+    import enag_izleme as E
+    m = ('"full_text\\":\\"Enflasyon Ara\u015ft\u0131rma Grubu (ENAG) taraf\u0131ndan hesaplanan T\u00fcketici Fiyat '
+         'Endeksi (E-T\u00dcFE), Kas\u0131m 2026 d\u00f6neminde %1,74 oran\u0131nda artm\u0131\u015ft\u0131r.\\n\\nE-T\u00dcFE'
+         '\u2019nin son 12 ayl\u0131k art\u0131\u015f oran\u0131 ise %44,57 olarak ger\u00e7ekle\u015fmi\u015ftir." '
+         '"full_text\\":\\"The Consumer Price Index (E-CPI) calculated by the Inflation Research Group (ENAG), increased '
+         'by 2.68% in October 2026.        \\n\\nThe E-CPI increased by 45.12% over the past 12 months."')
+    r = E.x_metninden_oranlar(m)
+    ok(r == {"2026-11": 1.74, "2026-10": 2.68}, f"Kasim TR + Ekim EN, yillik oran karismaz: {r}")
+    ok(E.x_metninden_oranlar("E-TÜFE), Kasım 2026 döneminde %1,74 oranında ... increased by 1.84% in November 2026")
+       == {}, "TR/EN celiskisi olan ay yazilmaz")
+
+    class _C:
+        status_code, text = 200, m
+    ok(E.x_oranlari_cek(get=lambda *a, **k: _C())[0]["2026-11"] == 1.74, "x_oranlari_cek")
+
+    class _H:
+        status_code, text = 403, ""
+    ok(E.x_oranlari_cek(get=lambda *a, **k: _H()) == ({}, "HTTP 403"), "erisilemezse bos + hata")
+
+
 def test_gecmis_tamamlama_uzerine_yazmaz():
     """v2.0.7.465: Nisan-Temmuz 2026 tek seferlik kaynakli dolgu; kayitli ay korunur."""
     import enag_izleme as E
@@ -211,11 +233,14 @@ def _akis(sayfalar, kayit0, bugun, istekler=None):
             return _Cevap(sayfalar.get("bing", ""), 200 if "bing" in sayfalar else 503)
         return _Cevap("", 403)                      # Halk TV: Cloudflare 403 (gercek durum)
     orj_gecmis = E.DOGRULANMIS_GECMIS
+    orj_x = E.x_oranlari_cek
+    E.x_oranlari_cek = lambda: ({}, "test: X kapali")              # v2.0.7.467: haber akisi tek basina sinanir
     E.requests.get, E.db, E.DOGRULANMIS_GECMIS = get, SahteDb, {}   # v2.0.7.465: haber akisi tek basina sinanir
     try:
         kod = E.calistir(bugun)
     finally:
         E.requests.get, E.db, E.DOGRULANMIS_GECMIS = orj_get, orj_db, orj_gecmis
+        E.x_oranlari_cek = orj_x
     return kod, yazilan, kayit
 
 
