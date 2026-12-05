@@ -5952,6 +5952,13 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
                           "ilk_kayit": _ilk_kayit,
                           "ortuk_eslesmeyen": _hg_bilgi.get("ortuk_eslesmeyen", 0.0),
                           "fiyatsiz": _hg_bilgi["fiyatsiz"], "gec_baslayan": _gec_baslayan}}
+    # v2.0.7.466 (Bahri, 5 Aralik 2026: "hicbir varlik sifirdan baslamamali, her birinin degeri nisanda ne kadarsa
+    # grafikteki baslangici o degerden baslamali" - secim: "Kendi fiyatlari"): her aracin KENDI birimindeki seviyesi
+    # ayrica saklanir (yuzde serileri degismez). {ad: {"seri": pd.Series, "birim": str, "ondalik": int, "not": str}}
+    _seviye = {"Portföyünüz": {"seri": _hg_bilgi["deger"], "birim": "TL", "ondalik": 0,
+                                "not": "hesap değeri: nakit + varlıkların o günkü piyasa değeri; para yatırma/çekme "
+                                       "değeri değiştirir"}}
+    _sonuc["__seviye"] = _seviye
 
     # 2) BIST 100 endeksi (yfinance, TSO evreninde olmayan tek dış varlık)
     # v2.0.7.169 (Bahri'nin bulgusu, 20 Ağustos 2026 — "BIST100'ün
@@ -5989,6 +5996,7 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
                 _bs = _seri_hazirla(_bs)
                 if float(_bs.iloc[0]) > 0:
                     _sonuc["BIST 100"] = (_bs / float(_bs.iloc[0]) - 1) * 100
+                    _seviye["BIST 100"] = {"seri": _bs, "birim": "puan", "ondalik": 0, "not": ""}   # v2.0.7.466
                     break  # GERÇEKTEN basarili - veri atandi, artik dur
             # Buraya dustuyse: exception YOK ama veri bos/yetersizdi -
             # bu da basarisizlik sayilir, asagidaki ayni bekleme/retry
@@ -6014,6 +6022,8 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
             _s = _seri_hazirla(_h["Close"])
             if float(_s.iloc[0]) > 0:
                 _sonuc[_ad] = (_s / float(_s.iloc[0]) - 1) * 100
+                _seviye[_ad] = {"seri": _s, "birim": "TL/gram" if _ad == "Altın" else "TL", "ondalik": 2,
+                                "not": ""}   # v2.0.7.466
 
     # 4) Mevduat / Devlet Tahvili / Repo.
     # v2.0.7.407 (Bahri'nin talebi - "duzenli guncellensin"): oranlar artik faiz_arsiv tablosundan GUNLUK
@@ -6036,6 +6046,7 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
     for _ad, _key in (("Vadeli Mevduat", "mevduat"), ("Devlet Tahvili", "tahvil2y"), ("Repo", "repo")):
         _kayit = _arsiv.get(_key)
         if _kayit:
+            _seviye[_ad] = _faiz_seviye_serisi(_kayit, _gun_araligi)   # v2.0.7.466: yillik oran, yalniz kayitli gunler
             _bir, _ilk, _sabit_gun = _birikim(_kayit, _gun_araligi)
             _bir.attrs["kaynak_notu"] = (
                 f"{_ad}: arşivde {len(_kayit)} günlük kayıt, ilk kayıt {_ilk.strftime('%d.%m.%Y')}"
@@ -6071,12 +6082,28 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
         _enag_seri, _enag_eksik_aylar = _enflasyon_gunluk_seri(
             _enag_oranlari, _gun_araligi, _baslangic)
         _sonuc["ENAG Enflasyon"] = _enag_seri
+        _ei = _enag_seri.first_valid_index()   # v2.0.7.466: ENAG fiyat degil oran yayinlar -> endeks (ilk gun = 100)
+        _seviye["ENAG Enflasyon"] = {"seri": 100.0 * (1.0 + _enag_seri / 100.0), "birim": "endeks", "ondalik": 2,
+                                     "not": ("ENAG fiyat değil aylık oran yayınlar; endeks "
+                                             + (_ei.strftime("%d.%m.%Y") if _ei is not None else "-") + " = 100")}
         # v2.0.7.455: eksik ay yoksa onceki uyari temizlenir (eskiden bir kez yazilinca kaliyordu)
         st.session_state["_enag_eksik_aylar_uyarisi"] = _enag_eksik_aylar or None
     else:
         st.session_state["_enag_eksik_aylar_uyarisi"] = None
 
     return _sonuc
+
+
+def _faiz_seviye_serisi(kayitlar, gun_araligi):
+    """v2.0.7.466: faiz arsivi [(date, yillik %)] -> gunluk YILLIK ORAN serisi (kendi birimi). Ilk kayittan ONCEKI
+    gunler NaN (olculmemis oran cizilmez; getiri hesabindaki 'ilk oran sabit' varsayimi burada kullanilmaz)."""
+    _s = pd.Series({pd.Timestamp(d): float(o) for d, o in kayitlar}).sort_index()
+    _s = _s[~_s.index.duplicated(keep="last")]
+    _idx = pd.DatetimeIndex(gun_araligi)
+    _g = _s.reindex(_s.index.union(_idx)).ffill().reindex(_idx)
+    _ilk = _s.index[0]
+    return {"seri": _g, "birim": "yıllık %", "ondalik": 2,
+            "not": ("" if _ilk <= _idx[0] else "ilk kayıt " + _ilk.strftime("%d.%m.%Y") + ", öncesi ölçülmedi")}
 
 
 def _evds_seri_cek(seri_kodu, gun_geriye=120):
@@ -6239,7 +6266,8 @@ def _render_karsilastirma(_cur_user, portfolio):
         st.info("Karşılaştırma için geçerli alış tarihi olan pozisyon bulunamadı.")
         return
     _hg_bilgi = _seriler_ham.get("__bilgi", {})
-    _seriler = {k: v for k, v in _seriler_ham.items() if k != "__bilgi"}   # onbellekteki nesne degistirilmez
+    _seriler = {k: v for k, v in _seriler_ham.items() if not k.startswith("__")}   # onbellekteki nesne degistirilmez
+    _seviye = _seriler_ham.get("__seviye", {})   # v2.0.7.466
     _hb = _hg_bilgi.get("baslangic")
     st.caption(
         f"Hesabınızın ilk alışından ({_hb.strftime('%d.%m.%Y') if _hb else '-'}) bugüne günlük kümülatif getiri - "
@@ -6308,6 +6336,12 @@ def _render_karsilastirma(_cur_user, portfolio):
         # çizgi (noktalı değil) - genişlik asagida ozel olarak ayarlandı.
         "ENAG Enflasyon": "solid",
     }
+    # v2.0.7.466 (Bahri: "hicbir varlik sifirdan baslamamali" - secim "Kendi fiyatlari"): ana gorunum her aracin
+    # KENDI birimindeki seviyesi, ayri kucuk grafiklerde (birimler farkli: puan, TL, yillik %, endeks).
+    if _seviye:
+        _kiyas_kendi_fiyatlari_ciz(_seviye, _seriler, _renkler, _hb)
+    _yuzde_kap = st.expander("Aynı eksende yüzde değişim (her çizgi başlangıç gününe göre; başlangıçta hepsi %0)",
+                             expanded=not bool(_seviye))
     fig = go.Figure()
     for _ad, _seri in _seriler.items():
         fig.add_trace(go.Scatter(
@@ -6342,7 +6376,8 @@ def _render_karsilastirma(_cur_user, portfolio):
         plot_bgcolor="white", paper_bgcolor="white",
         font=dict(size=13),
     )
-    st.plotly_chart(fig, use_container_width=True)
+    with _yuzde_kap:
+        st.plotly_chart(fig, use_container_width=True)
 
     _ozet = " · ".join(
         f"{_ad}: {fmt_tr_isaretli(float(_seri.iloc[-1]), 2, yuzde=True)}"
@@ -6402,6 +6437,57 @@ def _render_karsilastirma(_cur_user, portfolio):
                 "0% olarak sayıyor (gerçekte olduğundan düşük çıkabilir): "
                 + ", ".join(st.session_state["_enag_eksik_aylar_uyarisi"])
             )
+
+
+def _kiyas_kendi_fiyatlari_ciz(seviye, yuzde, renkler, baslangic):
+    """v2.0.7.466: her arac kendi biriminde ayri kucuk grafik (2 sutun). Baslik: baslangic degeri -> bugun (% degisim)."""
+    import math as _m
+    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
+    _sira = [a for a in ("Portföyünüz", "BIST 100", "Altın", "Dolar/TL", "ENAG Enflasyon",
+                         "Vadeli Mevduat", "Devlet Tahvili", "Repo") if a in seviye]
+    if not _sira:
+        return
+    _basliklar = []
+    for _ad in _sira:
+        _v = seviye[_ad]
+        _s = _v["seri"].dropna()
+        _d = _v["ondalik"]
+        if _s.empty:
+            _basliklar.append(f"<b>{_ad}</b> ({_v['birim']}): veri yok")
+            continue
+        _ilk_t, _ilk, _son = _s.index[0], float(_s.iloc[0]), float(_s.iloc[-1])
+        _ek = ""
+        if _v["birim"] != "yıllık %" and _ilk:
+            _ek = " (" + fmt_tr_isaretli((_son / _ilk - 1) * 100, 1, yuzde=True) + ")"
+        _basliklar.append(f"<b>{_ad}</b> ({_v['birim']})<br>{_ilk_t.strftime('%d.%m.%Y')}: {fmt_tr(_ilk, _d)}"
+                          f"  ->  bugün: {fmt_tr(_son, _d)}{_ek}")
+    _satir = _m.ceil(len(_sira) / 2)
+    fig = make_subplots(rows=_satir, cols=2, subplot_titles=_basliklar, vertical_spacing=0.42 / _satir + 0.04,
+                        horizontal_spacing=0.08)
+    _x0 = pd.Timestamp(baslangic) if baslangic is not None else None
+    for _i, _ad in enumerate(_sira):
+        _v = seviye[_ad]
+        _s = _v["seri"]
+        _r, _c = _i // 2 + 1, _i % 2 + 1
+        fig.add_trace(go.Scatter(
+            x=_s.index, y=_s.values, mode="lines", name=_ad, showlegend=False,
+            line=dict(width=2.5, color=renkler.get(_ad, "#374151")),
+            hovertemplate="%{x|%d.%m.%Y}: %{y:,." + str(_v["ondalik"]) + "f} " + _v["birim"] + "<extra>" + _ad
+                          + "</extra>"), row=_r, col=_c)
+        if _x0 is not None:
+            fig.update_xaxes(range=[_x0, _s.index[-1]], row=_r, col=_c)
+    fig.update_annotations(font=dict(size=12), align="left")
+    fig.update_layout(template="plotly_white", height=250 * _satir + 40, margin=dict(l=10, r=10, t=50, b=10),
+                      plot_bgcolor="white", paper_bgcolor="white", font=dict(size=12),
+                      separators=",.", hovermode="closest")
+    fig.update_xaxes(gridcolor="rgba(120,120,120,0.08)", tickformat="%b %Y")
+    fig.update_yaxes(gridcolor="rgba(120,120,120,0.15)")
+    st.plotly_chart(fig, use_container_width=True)
+    _notlar = [f"{_ad}: {seviye[_ad]['not']}" for _ad in _sira if seviye[_ad].get("not")]
+    st.caption("Her grafik aracın kendi birimindedir (BIST 100 puan, altın ve dolar TL, faizler yıllık oran), bu yüzden "
+               "dikey eksenler birbirinden farklıdır; aynı eksende yüzde karşılaştırma aşağıdaki açılır bölümdedir. "
+               + (" | ".join(_notlar) + "." if _notlar else ""))
 
 
 def _render_pozisyon_karsilastirma(_cur_user, portfolio):

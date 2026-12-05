@@ -703,6 +703,14 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   bfill yalnız son çare). BIST 100 `start = ilk alış − 10 gün`. Eskiden
   ilk alış tatildeyse ya da periyot kısa kalınca baz SONRAKİ kapanışa
   kayıyordu (29 Ekim: BIST 100 +%1,20 göründü, gerçek −%2,48).
+- **v2.0.7.466 — Kıyaslama "kendi fiyatları":** `_kiyaslama_gunluk_serileri`
+  yüzde serilerine ek olarak `"__seviye"` döndürür ({ad: seri, birim,
+  ondalık, not}): Portföyünüz = `hesap_getirisi` "deger" (nakit + lot ×
+  kapanış), BIST 100 puan, Altın/Dolar kapanış, ENAG endeksi (ilk gün
+  100), faizler `_faiz_seviye_serisi` (yıllık oran, ilk kayıttan önce
+  NaN). `_kiyas_kendi_fiyatlari_ciz` 2 sütunlu küçük grafikler çizer;
+  yüzde grafiği "Aynı eksende yüzde değişim" açılır bölümüne taşındı.
+  Test: test_kiyas_kendi_fiyat.py.
 - **v2.0.7.465 — ENAG Nisan-Temmuz 2026 dolgusu:** `enag_izleme.DOGRULANMIS_GECMIS`
   (2026-04 5,07 / 05 2,16 / 06 1,94 / 07 3,07, her biri birden çok haber
   kaynağıyla doğrulandı) `gecmisi_tamamla()` ile yalnız kayıtta OLMAYAN
