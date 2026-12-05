@@ -661,6 +661,27 @@ Tüm İşlem Geçmişi tablosunda bir kayıt seçtiğinizde:
 
 ## 4.5 Getiri Kıyaslaması ve ENAG Enflasyonu
 
+**Kendi fiyatlarıyla görünüm (v2.0.7.466):** Bölüm açıldığında her araç
+ayrı küçük bir grafikte, **kendi biriminde** görünür: Portföyünüz (hesap
+değeri, TL), BIST 100 (puan), Altın (TL/gram), Dolar/TL (TL), ENAG
+(endeks, başlangıç günü = 100), Vadeli Mevduat, Devlet Tahvili ve Repo
+(yıllık faiz oranı, %). Her grafiğin başlığında başlangıç günündeki
+değer, bugünkü değer ve yüzde değişim yazar; örneğin "BIST 100 (puan)
+01.04.2026: 12.448 -> bugün: ...". Birimler farklı olduğu için dikey
+eksenler de farklıdır.
+
+- **Portföyünüz** grafiği hesabın TL değeridir (nakit + varlıkların o
+  günkü piyasa değeri); para yatırma ve çekme bu değeri değiştirir.
+- ENAG fiyat değil aylık oran yayınladığı için başlangıç günü 100 kabul
+  edilen bir endeks olarak gösterilir.
+- Faiz oranlarında yalnız arşivde kayıtlı günler çizilir; ilk kayıttan
+  önceki dönem boş kalır ve başlıkta "ilk kayıt GG.AA.YYYY, öncesi
+  ölçülmedi" yazar (Vadeli Mevduat ve Devlet Tahvili için ilk kayıt
+  11.10.2026).
+- Bütün araçları aynı eksende görmek için altındaki "Aynı eksende yüzde
+  değişim" bölümünü açın. Orada her çizgi başlangıç gününe göre yüzde
+  değişimi gösterdiği için başlangıçta hepsi %0'dır.
+
 **"Portföyünüz" çizgisi (v2.0.7.462):** hesabınızın **zaman ağırlıklı
 getirisidir**. Grafik, hesabın ilk alışından (kapanan işlemler dahil)
 bugüne uzanır. Her gün hesabın değeri (nakit + o gün elde tutulan
@@ -708,9 +729,9 @@ en az iki bağımsız haber kaynağı vermeden kaydedilmez, tahmin yazılmaz.
   Eylül %2,10, Ekim %2,68, Kasım %1,74. Nisan-Temmuz oranları birden çok
   haber kaynağıyla doğrulanıp bir kez kaydedildi. Daha önceki aylar sıfır
   sayılmaz, çizgi o döneme hiç çizilmez.
-- Grafikteki bütün çizgiler portföyün başlangıç gününde %0'dan başlar:
-  her çizgi "o günden bu yana yüzde kaç değişti"yi gösterir. Örneğin
-  BIST 100'ün çizgisi, başlangıç günündeki kapanışına göre değişimidir.
+- Yüzde değişim grafiğinde bütün çizgiler başlangıç gününde %0'dır:
+  her çizgi "o günden bu yana yüzde kaç değişti"yi gösterir. Araçların
+  başlangıç günündeki kendi değerleri üstteki küçük grafiklerde yazar.
 - Portföyünüzün ilk alışı 1 Nisan 2026'dan eskiyse "Enflasyona Karşı
   Performans" satırı "X puan üstünde/altında" demez; iki getiri aynı
   dönemi kapsamadığı için ENAG'ın 1 Nisan'dan bugüne değerini ve
