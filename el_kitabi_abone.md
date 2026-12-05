@@ -703,13 +703,17 @@ Portföyüm sayfasındaki getiri kıyaslaması grafiğinde kalın kırmızı çi
 oranlarının bileşik toplamı). Oranlar her ay otomatik alınır: aynı oranı
 en az iki bağımsız haber kaynağı vermeden kaydedilmez, tahmin yazılmaz.
 
-- ENAG verisi **1 Ağustos 2026**'dan itibaren kayıtlıdır (Ağustos %2,24,
-  Eylül %2,10, Ekim %2,68, Kasım %1,74). Çizgi o tarihte %0'dan başlar;
-  daha önceki aylar sıfır sayılmaz, çizgi o döneme hiç çizilmez
-  (v2.0.7.455).
-- Portföyünüzün ilk alışı 1 Ağustos 2026'dan eskiyse "Enflasyona Karşı
+- ENAG verisi **1 Nisan 2026**'dan itibaren kayıtlıdır (v2.0.7.465):
+  Nisan %5,07, Mayıs %2,16, Haziran %1,94, Temmuz %3,07, Ağustos %2,24,
+  Eylül %2,10, Ekim %2,68, Kasım %1,74. Nisan-Temmuz oranları birden çok
+  haber kaynağıyla doğrulanıp bir kez kaydedildi. Daha önceki aylar sıfır
+  sayılmaz, çizgi o döneme hiç çizilmez.
+- Grafikteki bütün çizgiler portföyün başlangıç gününde %0'dan başlar:
+  her çizgi "o günden bu yana yüzde kaç değişti"yi gösterir. Örneğin
+  BIST 100'ün çizgisi, başlangıç günündeki kapanışına göre değişimidir.
+- Portföyünüzün ilk alışı 1 Nisan 2026'dan eskiyse "Enflasyona Karşı
   Performans" satırı "X puan üstünde/altında" demez; iki getiri aynı
-  dönemi kapsamadığı için ENAG'ın 1 Ağustos'tan bugüne değerini ve
+  dönemi kapsamadığı için ENAG'ın 1 Nisan'dan bugüne değerini ve
   portföyün ilk alıştan bugüne getirisini ayrı ayrı yazar.
 - **Çizgi her gün yükselir (v2.0.7.456):** ENAG yalnız aylık oran açıklar.
   Her ayın oranı o ayın günlerine eşit bileşik olarak dağıtılır; ay

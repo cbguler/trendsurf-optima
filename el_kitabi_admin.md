@@ -703,6 +703,15 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   bfill yalnız son çare). BIST 100 `start = ilk alış − 10 gün`. Eskiden
   ilk alış tatildeyse ya da periyot kısa kalınca baz SONRAKİ kapanışa
   kayıyordu (29 Ekim: BIST 100 +%1,20 göründü, gerçek −%2,48).
+- **v2.0.7.465 — ENAG Nisan-Temmuz 2026 dolgusu:** `enag_izleme.DOGRULANMIS_GECMIS`
+  (2026-04 5,07 / 05 2,16 / 06 1,94 / 07 3,07, her biri birden çok haber
+  kaynağıyla doğrulandı) `gecmisi_tamamla()` ile yalnız kayıtta OLMAYAN
+  aylara yazılır, kayıtlı ayın üzerine yazmaz. 5 Aralık'ta işin bir kez
+  çalıştırılmasıyla veritabanına yazıldı (log: 4 ay "GECMIS KAYDEDILDI").
+  Hesabın başlangıcı 01.04.2026 olduğu için ENAG çizgisi artık hesapla aynı
+  günden başlar. Mevduat ve tahvilin 11.10.2026 öncesi için ölçülmüş geçmişi
+  yok (ilk kayıtlı oran sabit varsayılır, grafik notunda yazar); repo EVDS
+  günlük geçmişiyle gerçektir.
 - **v2.0.7.456 — ENAG günlük bileşik dağıtım:** `_enflasyon_gunluk_seri`
   basamak yerine her takvim gününe (1+oran)^(1/ay gün sayısı) çarpanı
   uygular; başlangıç ayı kısmi sayılır (eski yöntem başlangıç ayını tam
