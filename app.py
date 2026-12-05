@@ -6690,8 +6690,9 @@ if page=="Ana Sayfa":
             "kategorisinde 3 aylık getiri / volatilite (risk başına getiri) sırasına göre seçilir; her varlığa eşit "
             "bütçe ayrılır. **Trend-Risk Puanı** bu sıranın kategori içindeki yüzdeliğidir (en iyi 100). "
             "**Sinyal** aynı kuraldan gelir (AL: uygun; SAT: fiyat 20 günlük ortalamanın %2'den fazla altında). "
-            "**Optima Skoru** = RSI Zonu (25%) + Momentum/Getiri (35%) + Volatilite (15%) + Temel Analiz (25%); "
-            "bilgi olarak gösterilir. **Yatırım tavsiyesi değildir.**"
+            "**Optima Skoru** varlığın genel durumunu ve uyarılarını özetler (RSI bölgesi, 1 aylık getiri, "
+            "oynaklık, hissede temel analiz; tedbir, KAP uyarısı ve kısa geçmiş skoru düşürür); seçimi ve sinyali "
+            "belirlemez. **Yatırım tavsiyesi değildir.**"
         )
     else:
         st.caption(
@@ -7477,6 +7478,8 @@ if page=="Ana Sayfa":
         # her degistiginde bu oranlar da degisir. Asagidaki not artik bu
         # ayrimi acikca belirtiyor.
         st.caption(
+            "**Optima Skoru** sepetteki varlıkların genel durumunu ve uyarılarını özetler; Trend-Risk "
+            "stratejisinde varlıkları seçen o değildir (seçim Trend-Risk sırasıyla yapılır). "
             "**Optima Skoru bileşenleri (sabit formül ağırlıkları):** "
             "RSI Bölgesi (%25) + Momentum/Getiri (%35) + Volatilite "
             "(%15) + Temel Analiz (%25). Temel Analiz kendi içinde "
