@@ -9460,3 +9460,17 @@ Riskli olmayan ornekler test edildi ve isaretlenmez: yalniz ek dosyali duyuru, u
 **Kok neden:** BIST 100 `yf.download(start=ilk alis)` ile cekiliyordu; ilk alis gunu tatil oldugu icin ilk veri 30 Ekim, `_seri_hazirla` eksik ilk gunu `bfill` ile SONRAKI kapanisla doldurdu. Altin/Dolar ve portfoy varliklari `get_hist(period)` ile cekiliyor ve periyot ilk alisa gore SIKI seciliyordu (35 gun -> "1mo"): seri baslangictan sonra basliyor, ayni bfill hatasi (canlidoviz ile dogru baz: Altin -%8,05 / Dolar +%2,01; grafik -%4,86 / +%1,71).
 **Cozum:** modul duzeyi `KIYAS_BAZ_TAMPON_GUN = 10`, `_kiyas_periyodu(gun_farki)` (gun + tampon), `_kiyas_seri_hizala(close, gun_araligi)` (indeks normalize, ffill; bfill yalniz o tarihten once hic verisi olmayan varlik icin son care); iki fonksiyondaki ic ice `_seri_hazirla` ve periyot bloklari bunlari kullanir; BIST 100 `start = ilk alis - 10 gun`.
 **Test:** test_kiyas_baz.py 7/7 (gercek kapanislarla 29 Ekim bazi 28 Ekim, 3 Aralik -%2,48; eski +%1,20'nin 30 Ekim bazindan geldigi; tz'li saatli indeks; periyot tamponu). Tum takim: yalniz bilinen 3 eski hata.
+
+### GERI TEST EKI 2 (5 Aralik 2026) - Optima ilk elek + Trend-Risk ikinci elek; gercekci valor; motor duzeltmesi
+**Bahri'nin sorusu:** "Optima ilk elek olsun buradan gecenler ikinci elek olan Trend-Risk'ten de gecerse Alim sinyali olsun" - esik 0 (bugunku sistem) / 20 / 30 / 40 / 50, uc donem. Valor (Bahri): "bir varlik satisindan gelen nakit para olmadan yenisini alamayacagiz" -> satis parasi valorde bekliyorken, beklenen para pozisyonu tamamlayacaksa alim para gelene kadar bekler (eksik tutarla kucuk pozisyon yok); BIST T+2, TEFAS Takasbank 08.10.2026 listesi, kripto/doviz/maden aninda.
+**Motor kusuru (bulundu ve duzeltildi):** alim dongusu tam sayi adet hesapliyordu; gram altin (2 Ocak 2025: 3.021 TL) pozisyon payindan (3.000 TL) pahaliyken adet 0 cikiyor ve `break` o gunun TUM alimlarini durduruyordu (doviz/kripto hic alinmadi, nakit aylarca bos). Duzeltme: maden/kripto/doviz kusuratli (4 ondalik; gercekte gram altin 0,01 gr alinabiliyor - Bahri'nin kayitlarinda 0,17 gr var), BIST/TEFAS tam adet; alinamayan aday atlanip siradakine gecilir. Onceki raporlarin (Rapor 1/2, Ek test 3) sonuclari bu kusuru iceriyordu. Ayni kurallarla eski/duzeltilmis motor (valorlu, eksik tutarla alim): 2025 H1 +%35,74 -> +%55,10; 2026 H1 +%55,73 -> +%54,71; Haz-Agu 2026 +%23,25 -> +%27,65. Valorsuz sonuclar (60,51/61,58/29,40) duzeltilmis motorla YENIDEN KOSULMADI.
+**Sonuc (duzeltilmis motor, Orta, SAT = MA20 %2 alti, valor + tam pozisyon):**
+| Esik | 2025 H1 | 2026 H1 | Haz-Agu 2026 |
+| 0 (bugunku) | +60,39 | +47,45 | +29,88 |
+| 20 | +28,42 | +54,10 | +29,88 |
+| 30 | +28,92 | +51,68 | +14,46 |
+| 40 | +68,17 | +69,13 | +3,86 |
+| 50 | +167,01 | +49,59 | +33,93 |
+ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
+**Okuma:** hicbir esik uc donemde de tutarli iyilestirmiyor; farklari birkac tek islem belirliyor. Esik 50'nin 2025'teki +%167'si neredeyse tamamen XCN (+26.615 TL, Ocak 2025 ~%1.500 yukselis); esik 40'in 2025 farki TLY (+11.424 TL). Esik 40 iki donemde iyi, Haz-Agu 2026'da +%3,86 (ENAG %7,42'nin altinda). Esik 20/30 iki donemde kotu. Gercekci valor kurali (tam pozisyon) eski valor kuralina gore 2025 +60,39 vs +55,10, 2026 H1 +47,45 vs +54,71, Haz-Agu +29,88 vs +27,65.
+**Kod:** bt/motor.py (`optima_esik`, `tam_pozisyon`, `kusurat_duzeltme`, `_adet`), bt/calistir9.py, sonuclar v9_*.pkl/log (oturum calisma klasoru /home/claude/work/bt). Uygulama kodu degismedi. **Karar Bahri'de.**
