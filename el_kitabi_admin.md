@@ -591,7 +591,7 @@ Eğer worker.py'nin yerel çıktısını manuel push etmek gerekirse:
 
 # 8. Versiyon Geçmişi (Özet)
 
-### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.460) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
+### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.462) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
 
 Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
 
@@ -673,6 +673,13 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   işlem verisi" başlığı ve "Fonun TEFAS sayfasını aç" düğmesi gösterir.
   Tasfiyedeki fon yalnız azaldığı için öneri üretmez. Hiçbir şey onaysız
   uygulanmaz.
+- **v2.0.7.462 — Hesap düzeyinde zaman ağırlıklı getiri:** yeni
+  `hesap_getirisi.py` (`lotlar`, `baslangic_tarihi`, `zaman_agirlikli_getiri`;
+  Streamlit/DB yok). `_kiyaslama_gunluk_serileri(portfolio, satislar, sermaye)`
+  'Portföyünüz' serisini bununla üretir; `_kiyaslama_ticker_serileri_cek`
+  `ek_varliklar` (satılmış varlıklar) ve `baslangic_zorla` (hesabın ilk alışı)
+  alır; pozisyon bazlı grafik eski çağrıyla değişmedi. Sermaye metriği
+  'Toplam Kâr/Zarar (net sermayeye göre)'; komisyon/vergi sıfırken '-0,00' yok.
 - **v2.0.7.460 — Kullanılabilir nakit ve valör:** `portfolio_ledger`:
   `satis_valor_gun` (BIST 2, TEFAS `fon_satis_valor.csv`, diğerleri 0),
   `valor_tarihi` (Pzt-Cum), `valorde_bekleyen_satislar`, `alim_nakit_kontrolu`;

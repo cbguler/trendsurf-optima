@@ -660,8 +660,35 @@ Tüm İşlem Geçmişi tablosunda bir kayıt seçtiğinizde:
 
 ## 4.5 Getiri Kıyaslaması ve ENAG Enflasyonu
 
+**"Portföyünüz" çizgisi (v2.0.7.462):** hesabınızın **zaman ağırlıklı
+getirisidir**. Grafik, hesabın ilk alışından (kapanan işlemler dahil)
+bugüne uzanır. Her gün hesabın değeri (nakit + o gün elde tutulan
+varlıkların kapanış değeri) bir önceki güne göre karşılaştırılır; para
+yatırma ve çekme getiri sayılmaz. Bu yüzden:
+
+- Satılmış varlıkların kârı/zararı çizgide kalır (örneğin bir fondan
+  elde edilen kâr, satıldıktan sonra kaybolmaz).
+- Yeni bir alım ya da para yatırma çizgiyi sıçratmaz. Eski yöntem
+  yalnız elde olan pozisyonların değer/maliyet oranını gösteriyordu:
+  zarardaki bir pozisyonun yanına yeni bir varlık eklenince, fiyatlar
+  değişmeden çizgi yukarı sıçrıyordu.
+- Kısmi satış geçmişi değiştirmez: satılan kısım satış gününe kadar
+  çizgide kalır.
+- Kayıtlı para yatırması olmadan yapılan bir alım için eksik tutar o gün
+  hesaba girmiş sayılır (getiriyi etkilemez); sonradan kaydettiğiniz
+  para yatırma önce bu tutarı kapatır, aynı para iki kez sayılmaz.
+- Ortalama maliyetle birleştirilmiş ya da sonradan düzeltilmiş
+  pozisyonların ara geçmişi kayıtlarda olmadığından, bu pozisyonlar son
+  kayıttaki miktar, maliyet ve tarihle hesaplanır.
+
+Sayfadaki üç getiri rakamı farklı şeyleri ölçer: portföy tablosunun
+altındaki **K/Z %** yalnız açık pozisyonların maliyetine göredir; Sermaye
+ve Nakit Durumu'ndaki **Toplam Kâr/Zarar** (açık + gerçekleşmiş) net
+yatırılan sermayeye göredir; bu grafikteki **Portföyünüz** ise zaman
+ağırlıklı getiridir ve kıyaslama araçlarıyla aynı dönemi kapsar.
+
 Kıyaslama araçlarının (BIST 100, Altın, Dolar/TL ve portföydeki
-varlıklar) başlangıç değeri, portföyünüzün ilk alış gününe kadarki SON
+varlıklar) başlangıç değeri, hesabınızın ilk alış gününe kadarki SON
 kapanıştır (v2.0.7.457). İlk alış tatile ya da hafta sonuna denk geldiyse
 bir önceki iş gününün kapanışı alınır: örneğin 29 Ekim 2026 (tatil)
 başlangıcında BIST 100'ün bazı 28 Ekim kapanışıdır (11.165), 30 Ekim

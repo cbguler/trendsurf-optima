@@ -5356,8 +5356,9 @@ def _render_gerceklesmis_kar_zarar(_cur_user):
         o1, o2, o3, o4, o5 = st.columns(5)
         o1.metric("İşlem Sayısı", _ozet["islem_sayisi"])
         o2.metric("Brüt K/Z", f"{fmt_tr(_ozet['brut_kz'])} ₺")
-        o3.metric("Komisyon", f"-{fmt_tr(_ozet['komisyon'])} ₺")
-        o4.metric("Vergi", f"-{fmt_tr(_ozet['vergi'])} ₺")
+        # v2.0.7.462: sifir tutar "-0,00" degil "0,00" yazilir
+        o3.metric("Komisyon", f"{'-' if _ozet['komisyon'] > 0.004 else ''}{fmt_tr(_ozet['komisyon'])} ₺")
+        o4.metric("Vergi", f"{'-' if _ozet['vergi'] > 0.004 else ''}{fmt_tr(_ozet['vergi'])} ₺")
         o5.metric("Net K/Z", f"{fmt_tr(_ozet['net_kz'])} ₺")
 
         # v2.0.7.58 - Aylik/Yillik ozet tablolarina Turkce sayi formati
@@ -5655,9 +5656,14 @@ def _render_sermaye_nakit_ozeti(_cur_user, portfolio, guncel_varlik_degeri):
         m2.metric("Kullanılabilir Nakit", f"{fmt_tr(_hesap['nakit_bakiye'])} ₺")
     m3.metric("Güncel Varlık Değeri", f"{fmt_tr(guncel_varlik_degeri)} ₺")
     m4.metric("Toplam Servet (Nakit+Varlık)", f"{fmt_tr(_toplam_servet)} ₺")
-    m5.metric("Toplam Getiri",
+    # v2.0.7.462: ayni sayfadaki uc getiri rakami ayri seyleri olcer; etiket ve aciklama bunu soyler
+    m5.metric("Toplam Kâr/Zarar",
               f"{'+' if _toplam_getiri_tl >= 0 else ''}{fmt_tr(_toplam_getiri_tl)} ₺",
-              delta=f"{'+' if _toplam_getiri_pct >= 0 else ''}{fmt_tr(_toplam_getiri_pct)}%")
+              delta=f"{'+' if _toplam_getiri_pct >= 0 else ''}{fmt_tr(_toplam_getiri_pct)}% (net sermayeye göre)",
+              help="Toplam servet − net yatırılan sermaye: açık pozisyonların K/Z'si + gerçekleşmiş K/Z. Yüzde, net "
+                   "yatırılan sermayeye bölünerek bulunur. Portföy tablosunun altındaki K/Z % yalnız açık "
+                   "pozisyonların maliyetine göredir; Getiri Kıyaslaması'ndaki 'Portföyünüz' ise hesabın zaman "
+                   "ağırlıklı getirisidir (para giriş-çıkışından ve alım zamanlamasından etkilenmez).")
 
     # v2.0.7.460: valorde bekleyen satislar
     if _hesap.get("valorde_bekleyen", 0) > 0:
@@ -5770,7 +5776,7 @@ def _kiyas_seri_hizala(close_serisi, gun_araligi):
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def _kiyaslama_ticker_serileri_cek(portfolio):
+def _kiyaslama_ticker_serileri_cek(portfolio, ek_varliklar=(), baslangic_zorla=None):
     """v2.0.7.132 (Bahri'nin bulgusu, 10 Ağustos 2026 — "sistem çok
     ağırlaşmış" şikayeti üzerine performans düzeltmesi): Bu, portföydeki
     her benzersiz ticker için geçmiş fiyat serisini (+ son güne canlı
@@ -5797,9 +5803,12 @@ def _kiyaslama_ticker_serileri_cek(portfolio):
                 _tarihler.append(_dt_ks.date.fromisoformat(_t))
             except Exception:
                 pass
+    # v2.0.7.462: hesap getirisi icin baslangic = hesabin ilk alisi (kapanan islemler dahil)
+    if baslangic_zorla is not None:
+        _tarihler.append(baslangic_zorla)
     if not _tarihler:
         return None, None, None
-    _baslangic = min(_tarihler)
+    _baslangic = baslangic_zorla if baslangic_zorla is not None else min(_tarihler)
     _bugun = _dt_ks.date.today()
     if _baslangic >= _bugun:
         return None, None, None
@@ -5814,7 +5823,9 @@ def _kiyaslama_ticker_serileri_cek(portfolio):
 
     _ticker_seri = {}
     _benzersiz_tickerlar = []
-    for _p in portfolio:
+    # v2.0.7.462: kapanan islemlerin varliklari da (satis kayitlari) cekilir
+    _hepsi = list(portfolio) + [{"ticker": _t, "asset_type": _k} for _t, _k in (ek_varliklar or ())]
+    for _p in _hepsi:
         _tkr = _p.get("ticker")
         _kat = _p.get("asset_type") or "BIST"
         if not _tkr or _tkr in _ticker_seri:
@@ -5849,7 +5860,7 @@ def _kiyaslama_ticker_serileri_cek(portfolio):
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def _kiyaslama_gunluk_serileri(portfolio):
+def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
     """v2.0.7.128 (Bahri'nin talebi, 10 Ağustos 2026 — köklü yeniden
     tasarım): Portföyün VE her kıyaslama aracının GÜNLÜK kümülatif getiri
     serisini hesaplar (başlangıç = portföydeki EN ERKEN alış tarihi,
@@ -5869,7 +5880,15 @@ def _kiyaslama_gunluk_serileri(portfolio):
     import datetime as _dt_ks
     from db import enag_oranlari_getir
 
-    _ticker_seri, _gun_araligi, _baslangic = _kiyaslama_ticker_serileri_cek(portfolio)
+    # v2.0.7.462: hesap duzeyinde zaman agirlikli getiri (bkz. hesap_getirisi.py). Baslangic = hesabin ilk alisi
+    # (kapanan islemler dahil); kapanan varliklarin fiyat gecmisi de cekilir.
+    import hesap_getirisi as _hg
+    _lotlar = _hg.lotlar(portfolio, list(satislar or ()))
+    _hesap_bas = _hg.baslangic_tarihi(_lotlar)
+    _ek_varliklar = tuple(sorted({(str(_x.get("Ticker")), _x.get("Kategori") or "BIST") for _x in (satislar or ())
+                                  if _x.get("Ticker")}))
+    _ticker_seri, _gun_araligi, _baslangic = _kiyaslama_ticker_serileri_cek(
+        portfolio, _ek_varliklar, _hesap_bas.date() if _hesap_bas is not None else None)
     if _ticker_seri is None:
         return None
 
@@ -5899,10 +5918,12 @@ def _kiyaslama_gunluk_serileri(portfolio):
         _portfoy_deger.loc[_aktif] += _adet * _s.loc[_aktif]
         _portfoy_maliyet.loc[_aktif] += _adet * _maliyet_birim
 
-    _gecerli_maliyet = _portfoy_maliyet.replace(0, np.nan)
-    _portfoy_getiri = ((_portfoy_deger / _gecerli_maliyet) - 1) * 100
-    _portfoy_getiri = _portfoy_getiri.fillna(0.0)
-    _sonuc = {"Portföyünüz": _portfoy_getiri}
+    # v2.0.7.462: eski deger/maliyet orani (yalniz acik pozisyonlar) yerine hesap duzeyinde zaman agirlikli getiri.
+    # Yukaridaki _portfoy_deger/_portfoy_maliyet artik cizgide kullanilmiyor (eski yontem; karsilastirma icin duruyor).
+    _portfoy_getiri, _hg_bilgi = _hg.zaman_agirlikli_getiri(_lotlar, list(sermaye or ()), _ticker_seri, _gun_araligi)
+    _sonuc = {"Portföyünüz": _portfoy_getiri,
+              "__bilgi": {"baslangic": _baslangic, "ortuk": _hg_bilgi["ortuk_para_yatirma"],
+                          "fiyatsiz": _hg_bilgi["fiyatsiz"]}}
 
     # 2) BIST 100 endeksi (yfinance, TSO evreninde olmayan tek dış varlık)
     # v2.0.7.169 (Bahri'nin bulgusu, 20 Ağustos 2026 — "BIST100'ün
@@ -6171,21 +6192,40 @@ def _render_karsilastirma(_cur_user, portfolio):
     (3) Portföyünüzdeki ilk alışın tarihinden bugüne, günlük kümülatif
     getiri - her araç ayrı renkli çizgi (Plotly)."""
     st.subheader("Getiri Kıyaslaması")
-    st.caption(
-        "Portföyünüzdeki ilk alışın tarihinden bugüne, günlük kümülatif "
-        "getiri - TSO'da olan/olmayan diğer araçlarla karşılaştırmalı."
-    )
+    # v2.0.7.462: "Portfoyunuz" hesap duzeyinde zaman agirlikli getiri; kapanan islemler dahil
+    try:
+        from portfolio_ledger import get_sales_history as _gsh, get_capital_tx_history as _gch
+        _satislar = _gsh(_cur_user["id"]).to_dict("records")
+        _sermaye = _gch(_cur_user["id"]).to_dict("records")
+    except Exception:
+        _satislar, _sermaye = [], []
 
-    if not portfolio:
-        st.info("Karşılaştırma için açık pozisyon yok.")
+    if not portfolio and not _satislar:
+        st.info("Karşılaştırma için açık pozisyon ya da işlem geçmişi yok.")
         return
 
     with st.spinner("Geçmiş piyasa verileri hesaplanıyor (BIST100/Altın/Dolar/Mevduat/Tahvil/Repo/portföy varlıkları)..."):
-        _seriler = _kiyaslama_gunluk_serileri(portfolio)
+        _seriler_ham = _kiyaslama_gunluk_serileri(portfolio, _satislar, _sermaye)
 
-    if not _seriler:
+    if not _seriler_ham:
         st.info("Karşılaştırma için geçerli alış tarihi olan pozisyon bulunamadı.")
         return
+    _hg_bilgi = _seriler_ham.get("__bilgi", {})
+    _seriler = {k: v for k, v in _seriler_ham.items() if k != "__bilgi"}   # onbellekteki nesne degistirilmez
+    _hb = _hg_bilgi.get("baslangic")
+    st.caption(
+        f"Hesabınızın ilk alışından ({_hb.strftime('%d.%m.%Y') if _hb else '-'}) bugüne günlük kümülatif getiri - "
+        "TSO'da olan/olmayan diğer araçlarla karşılaştırmalı. **Portföyünüz** çizgisi hesabın **zaman ağırlıklı "
+        "getirisidir**: kapanan işlemler dahildir, para yatırma/çekme ve yeni alım çizgiyi sıçratmaz (yalnız "
+        "fiyat hareketleri getiri sayılır)."
+    )
+    if _hg_bilgi.get("ortuk", 0) > 0.5:
+        st.caption(
+            f"Kayıtlı para yatırması olmadan yapılan alımlar için toplam {fmt_tr(_hg_bilgi['ortuk'])} ₺ o gün hesaba "
+            "girmiş sayıldı (getiri hesabını etkilemez; Sermaye ve Nakit Durumu bölümünden kaydedebilirsiniz).")
+    if _hg_bilgi.get("fiyatsiz"):
+        st.caption("Fiyat geçmişi bulunamadığı için alış fiyatında sabit sayılan varlıklar: "
+                   + ", ".join(_hg_bilgi["fiyatsiz"]) + ".")
 
     if "BIST 100" not in _seriler:
         st.caption(
