@@ -5762,7 +5762,7 @@ def _kiyas_periyodu(gun_farki: int) -> str:
     return "5y"
 
 
-def _kiyas_seri_hizala(close_serisi, gun_araligi):
+def _kiyas_seri_hizala(close_serisi, gun_araligi, bfill: bool = True):
     """Kapanis serisini gunluk araliga hizalar: her gun = o gune kadarki SON kapanis (ffill). Seri araliktan once
     hic veri icermiyorsa (yeni varlik) ilk gunler ilk kapanisla doldurulur (bfill, son care)."""
     _s = close_serisi.astype(float).copy()
@@ -5772,11 +5772,11 @@ def _kiyas_seri_hizala(close_serisi, gun_araligi):
     _s.index = _idx.normalize()
     _s = _s[~_s.index.duplicated(keep="last")].sort_index()
     _s = _s.reindex(pd.DatetimeIndex(gun_araligi), method="ffill")
-    return _s.bfill()
+    return _s.bfill() if bfill else _s
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def _kiyaslama_ticker_serileri_cek(portfolio, ek_varliklar=(), baslangic_zorla=None):
+def _kiyaslama_ticker_serileri_cek(portfolio, ek_varliklar=(), baslangic_zorla=None, ham=False):
     """v2.0.7.132 (Bahri'nin bulgusu, 10 Ağustos 2026 — "sistem çok
     ağırlaşmış" şikayeti üzerine performans düzeltmesi): Bu, portföydeki
     her benzersiz ticker için geçmiş fiyat serisini (+ son güne canlı
@@ -5822,6 +5822,7 @@ def _kiyaslama_ticker_serileri_cek(portfolio, ek_varliklar=(), baslangic_zorla=N
         return _kiyas_seri_hizala(_close_serisi, _gun_araligi)
 
     _ticker_seri = {}
+    _ticker_ham = {}
     _benzersiz_tickerlar = []
     # v2.0.7.462: kapanan islemlerin varliklari da (satis kayitlari) cekilir
     _hepsi = list(portfolio) + [{"ticker": _t, "asset_type": _k} for _t, _k in (ek_varliklar or ())]
@@ -5837,6 +5838,8 @@ def _kiyaslama_ticker_serileri_cek(portfolio, ek_varliklar=(), baslangic_zorla=N
             _h = None
         if _h is not None and not _h.empty and "Close" in _h.columns:
             _ticker_seri[_tkr] = _seri_hazirla(_h["Close"])
+            # v2.0.7.463: geriye doldurulmamis seri (hesap getirisi: veri baslamadan onceki gunler alis fiyatinda)
+            _ticker_ham[_tkr] = _kiyas_seri_hizala(_h["Close"], _gun_araligi, bfill=False)
 
     try:
         _canli_fiyatlar = _ld_portfolio_prices(df_uni, _benzersiz_tickerlar)
@@ -5855,7 +5858,11 @@ def _kiyaslama_ticker_serileri_cek(portfolio, ek_varliklar=(), baslangic_zorla=N
                     _canli = 0.0
         if _canli and _canli > 0:
             _ticker_seri[_tkr].iloc[-1] = _canli
+            if _tkr in _ticker_ham:
+                _ticker_ham[_tkr].iloc[-1] = _canli
 
+    if ham:   # v2.0.7.463
+        return _ticker_seri, _gun_araligi, _baslangic, _ticker_ham
     return _ticker_seri, _gun_araligi, _baslangic
 
 
@@ -5887,10 +5894,11 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
     _hesap_bas = _hg.baslangic_tarihi(_lotlar)
     _ek_varliklar = tuple(sorted({(str(_x.get("Ticker")), _x.get("Kategori") or "BIST") for _x in (satislar or ())
                                   if _x.get("Ticker")}))
-    _ticker_seri, _gun_araligi, _baslangic = _kiyaslama_ticker_serileri_cek(
-        portfolio, _ek_varliklar, _hesap_bas.date() if _hesap_bas is not None else None)
-    if _ticker_seri is None:
+    _cek = _kiyaslama_ticker_serileri_cek(
+        portfolio, _ek_varliklar, _hesap_bas.date() if _hesap_bas is not None else None, ham=True)
+    if _cek[0] is None:
         return None
+    _ticker_seri, _gun_araligi, _baslangic, _ticker_ham = _cek
 
     def _seri_hazirla(_close_serisi):   # v2.0.7.457: ortak, tamponlu baz (bkz. _kiyas_seri_hizala)
         return _kiyas_seri_hizala(_close_serisi, _gun_araligi)
@@ -5920,10 +5928,24 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
 
     # v2.0.7.462: eski deger/maliyet orani (yalniz acik pozisyonlar) yerine hesap duzeyinde zaman agirlikli getiri.
     # Yukaridaki _portfoy_deger/_portfoy_maliyet artik cizgide kullanilmiyor (eski yontem; karsilastirma icin duruyor).
-    _portfoy_getiri, _hg_bilgi = _hg.zaman_agirlikli_getiri(_lotlar, list(sermaye or ()), _ticker_seri, _gun_araligi)
+    # v2.0.7.463 (Bahri'nin ekran goruntusu: cizgi 1 Nisan'da ilk gunden ~+%22): geriye doldurulmus seri, fiyat
+    # verisi alistan SONRA baslayan varligin aylar sonraki fiyatini alis gunune yaziyordu (sahte kazanc). Hesap
+    # getirisi geriye doldurulmamis seriyle hesaplanir; veri baslamadan onceki gunler alis fiyatinda sabit.
+    _portfoy_getiri, _hg_bilgi = _hg.zaman_agirlikli_getiri(_lotlar, list(sermaye or ()), _ticker_ham, _gun_araligi)
+    _gec_baslayan = []
+    for _l in _lotlar:
+        _hs = _ticker_ham.get(_l["ticker"])
+        if _hs is None:
+            continue
+        _ilk = _hs.first_valid_index()
+        _son_gun = _l["satis"] if _l["satis"] is not None else _gun_araligi[-1]
+        if _ilk is not None and _ilk > _l["alis"] and _l["alis"] < _son_gun:
+            _gec_baslayan.append((_l["ticker"], _ilk))
+    _gec_baslayan = sorted({(t, i) for t, i in _gec_baslayan})
     _sonuc = {"Portföyünüz": _portfoy_getiri,
               "__bilgi": {"baslangic": _baslangic, "ortuk": _hg_bilgi["ortuk_para_yatirma"],
-                          "fiyatsiz": _hg_bilgi["fiyatsiz"]}}
+                          "ortuk_eslesmeyen": _hg_bilgi.get("ortuk_eslesmeyen", 0.0),
+                          "fiyatsiz": _hg_bilgi["fiyatsiz"], "gec_baslayan": _gec_baslayan}}
 
     # 2) BIST 100 endeksi (yfinance, TSO evreninde olmayan tek dış varlık)
     # v2.0.7.169 (Bahri'nin bulgusu, 20 Ağustos 2026 — "BIST100'ün
@@ -6220,9 +6242,18 @@ def _render_karsilastirma(_cur_user, portfolio):
         "fiyat hareketleri getiri sayılır)."
     )
     if _hg_bilgi.get("ortuk", 0) > 0.5:
+        # v2.0.7.463: toplam ile sonradan kaydedilen para yatirmalarla eslesmeyen kisim ayri yazilir
+        _esl = _hg_bilgi.get("ortuk_eslesmeyen", 0.0)
         st.caption(
-            f"Kayıtlı para yatırması olmadan yapılan alımlar için toplam {fmt_tr(_hg_bilgi['ortuk'])} ₺ o gün hesaba "
-            "girmiş sayıldı (getiri hesabını etkilemez; Sermaye ve Nakit Durumu bölümünden kaydedebilirsiniz).")
+            f"Alım günü kayıtlı nakit yetmediği için zaman içinde toplam {fmt_tr(_hg_bilgi['ortuk'])} ₺ o gün "
+            "dışarıdan hesaba girmiş sayıldı (para yatırma kayıtlarınız alımlardan sonraki tarihlerde olabilir); "
+            f"bunun {fmt_tr(_hg_bilgi['ortuk'] - _esl)} ₺'si sonradan kaydedilen para yatırmalarla eşleşti"
+            + (f", {fmt_tr(_esl)} ₺'si hiçbir kayıtla eşleşmiyor (Sermaye ve Nakit Durumu bölümünden kaydedebilirsiniz)"
+               if _esl > 0.5 else "")
+            + ". Bu, getiri hesabını etkilemez.")
+    if _hg_bilgi.get("gec_baslayan"):
+        st.caption("Fiyat geçmişi alıştan sonra başlayan varlıklar (öncesindeki günler alış fiyatında sabit "
+                   "sayıldı): " + ", ".join(f"{t} ({i.strftime('%d.%m.%Y')})" for t, i in _hg_bilgi["gec_baslayan"]) + ".")
     if _hg_bilgi.get("fiyatsiz"):
         st.caption("Fiyat geçmişi bulunamadığı için alış fiyatında sabit sayılan varlıklar: "
                    + ", ".join(_hg_bilgi["fiyatsiz"]) + ".")

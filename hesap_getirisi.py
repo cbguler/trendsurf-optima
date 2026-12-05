@@ -176,6 +176,7 @@ def zaman_agirlikli_getiri(lot_listesi, sermaye_rows, fiyatlar: dict, gun_aralig
         kum.append((carpan - 1.0) * 100.0)
         degerler.append(v)
         onceki_v = v
-    bilgi = {"ortuk_para_yatirma": round(ortuk_toplam, 2), "fiyatsiz": fiyatsiz,
+    bilgi = {"ortuk_para_yatirma": round(ortuk_toplam, 2), "ortuk_eslesmeyen": round(ortuk_bakiye, 2),
+             "fiyatsiz": fiyatsiz,
              "deger": pd.Series(degerler, index=gun_araligi)}
     return pd.Series(kum, index=gun_araligi), bilgi

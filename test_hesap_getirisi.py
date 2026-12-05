@@ -74,5 +74,20 @@ r, b = H.zaman_agirlikli_getiri(H.lotlar([{"ticker": "Z", "asset_type": "TEFAS",
 ok(b["fiyatsiz"] == ["Z"] and abs(r).max() < 1e-9, "fiyati olmayan varlik listelenir, getirisi 0 sayilir")
 ok(H.baslangic_tarihi(H.lotlar(p, satis)) == pd.Timestamp("2026-11-01"), "baslangic = ilk alis")
 
+# 9) v2.0.7.463: fiyat verisi alistan SONRA baslayan varlik (geriye doldurulmamis seri): sahte ilk gun kazanci yok
+ham = pd.Series([float("nan")] * 5 + [122.0, 123, 124, 125, 126], index=g)   # veri 6 Kasim'da 122'den basliyor
+lot = H.lotlar([{"ticker": "F", "asset_type": "TEFAS", "quantity": 10, "avg_cost": 100, "purchase_date": "2026-11-01"}], [])
+r, _ = H.zaman_agirlikli_getiri(lot, [], {"F": ham}, g)
+ok(abs(r.loc["2026-11-01"]) < 1e-9 and abs(r.loc["2026-11-05"]) < 1e-9 and abs(r.loc["2026-11-06"] - 22) < 1e-9,
+   f"veri gelene kadar alis fiyatinda, artis veri baslayinca gorunur: 1 Kas {r.loc['2026-11-01']:.1f}, 6 Kas {r.loc['2026-11-06']:.1f}")
+geri = ham.bfill()
+r2, _ = H.zaman_agirlikli_getiri(lot, [], {"F": geri}, g)
+ok(round(r2.loc["2026-11-01"], 1) == 22.0, "geriye doldurulmus seri ilk gun sahte +%22 uretirdi (Bahri'nin gordugu, karsilastirma)")
+
+# 10) ortuk para: toplam ve eslesmeyen kisim ayri
+lot = H.lotlar([{"ticker": "A", "asset_type": "BIST", "quantity": 10, "avg_cost": 100, "purchase_date": "2026-11-01"}], [])
+r, b = H.zaman_agirlikli_getiri(lot, [{"Tip": "DEPOSIT", "Tutar": 600, "Tarih": "2026-11-05"}], {"A": seri([100] * 10)}, g)
+ok(b["ortuk_para_yatirma"] == 1000 and b["ortuk_eslesmeyen"] == 400, f"ortuk 1.000, 600 sonradan eslesti, 400 eslesmedi: {b['ortuk_eslesmeyen']}")
+
 print(f"\n{sum(SONUC)}/{len(SONUC)} TAMAM")
 assert all(SONUC)
