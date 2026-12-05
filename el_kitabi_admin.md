@@ -591,7 +591,7 @@ Eğer worker.py'nin yerel çıktısını manuel push etmek gerekirse:
 
 # 8. Versiyon Geçmişi (Özet)
 
-### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.459) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
+### Kasım–Aralık 2026 (v2.0.7.440 – v2.0.7.460) — Geri Testler, Tek SAT Sinyali, Trend Kuralları
 
 Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
 
@@ -673,6 +673,13 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   işlem verisi" başlığı ve "Fonun TEFAS sayfasını aç" düğmesi gösterir.
   Tasfiyedeki fon yalnız azaldığı için öneri üretmez. Hiçbir şey onaysız
   uygulanmaz.
+- **v2.0.7.460 — Kullanılabilir nakit ve valör:** `portfolio_ledger`:
+  `satis_valor_gun` (BIST 2, TEFAS `fon_satis_valor.csv`, diğerleri 0),
+  `valor_tarihi` (Pzt-Cum), `valorde_bekleyen_satislar`, `alim_nakit_kontrolu`;
+  `get_cash_balance` yeni anahtarlar `valorde_bekleyen`, `kullanilabilir_nakit`
+  (nakit formülü değişmedi). Sermaye bölümü: Kullanılabilir Nakit metriği,
+  bekleyen satış listesi, negatif nakitte tek tıkla para yatırma kaydı.
+  Yeni Pozisyon: nakit yetmezse onay adımı (`pf_bekleyen_alim`). DB değişmedi.
 - **v2.0.7.459 — Optima Skoru'nun rolü (Bahri'nin kararı, 5 Aralık 2026):**
   Optima Skoru "genel durum ve uyarı" skoru; Trend-Risk'te seçimi ve
   sinyali belirlemez (geri test: Optima'yı ilk elek yapmak tutarlı

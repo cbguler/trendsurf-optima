@@ -563,6 +563,89 @@ def get_net_capital(user_id: int, df: pd.DataFrame = None) -> float:
     return round(yatirilan - cekilen, 2)
 
 
+# ══════════════════════════════════════════════════════════════════
+# v2.0.7.460 - SATIS PARASININ VALORU (Bahri, 5 Aralik 2026: "bir varlik satisindan gelen nakit para olmadan
+# yenisini alamayacagiz ... aksi takdirde portfoye ekstra para koymamiz gerekiyor bunu sistem sorabilir")
+# ══════════════════════════════════════════════════════════════════
+# Satis parasi hesaba hemen gecmez: BIST T+2 (Borsa Istanbul; T+1'e gecis hedefi 31.12.2026 - gecince bu sabit
+# degistirilir), TEFAS fonlarinda fon bazinda (Is Bankasi "TEFAS alim satim esaslari", Takasbank 08.10.2026 verisi,
+# repoda fon_satis_valor.csv; listede olmayan fon T+2 VARSAYIMI), kripto/doviz/maden aninda (VARSAYIM).
+# Is gunu = Pazartesi-Cuma; resmi tatiller hesaba katilmaz (hesaba gecis bir gun kayabilir).
+BIST_VALOR_GUN = 2
+TEFAS_VARSAYILAN_VALOR_GUN = 2
+_FON_VALOR_CACHE = None
+
+
+def _fon_valor_tablosu() -> dict:
+    global _FON_VALOR_CACHE
+    if _FON_VALOR_CACHE is None:
+        try:
+            import os
+            yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fon_satis_valor.csv")
+            d = pd.read_csv(yol, dtype={"kod": str})
+            _FON_VALOR_CACHE = {str(k).strip().upper(): int(v) for k, v in zip(d.iloc[:, 0], d["satis_valor_gun"])}
+        except Exception:
+            _FON_VALOR_CACHE = {}
+    return _FON_VALOR_CACHE
+
+
+def satis_valor_gun(asset_type: str, ticker: str) -> int:
+    """Satis parasinin kac is gunu sonra hesaba gectigi."""
+    kat = str(asset_type or "").upper()
+    if kat == "BIST":
+        return BIST_VALOR_GUN
+    if kat == "TEFAS":
+        return _fon_valor_tablosu().get(str(ticker or "").strip().upper(), TEFAS_VARSAYILAN_VALOR_GUN)
+    return 0
+
+
+def valor_tarihi(sell_date, gun: int):
+    """Satis tarihinden `gun` is gunu sonrasi (Pzt-Cum). Tarih okunamazsa None."""
+    import datetime as _d
+    try:
+        t = sell_date if isinstance(sell_date, _d.date) else _d.datetime.strptime(str(sell_date)[:10], "%Y-%m-%d").date()
+    except Exception:
+        return None
+    kalan = int(gun or 0)
+    while kalan > 0:
+        t = t + _d.timedelta(days=1)
+        if t.weekday() < 5:
+            kalan -= 1
+    return t
+
+
+def valorde_bekleyen_satislar(sales_df: pd.DataFrame, bugun=None) -> pd.DataFrame:
+    """Parasi henuz hesaba gecmemis satislar: hesaba gecis tarihi BUGUNDEN SONRA olanlar.
+    Doner: Ticker, Satis Tarihi, Hesaba Gecis, Net Hasilat (TL)."""
+    import datetime as _d
+    bugun = bugun or _d.date.today()
+    kol = ["Ticker", "Satış Tarihi", "Hesaba Geçiş", "Net Hasılat"]
+    if sales_df is None or sales_df.empty:
+        return pd.DataFrame(columns=kol)
+    satir = []
+    for _, r in sales_df.iterrows():
+        vt = valor_tarihi(r.get("Satış Tarihi"), satis_valor_gun(r.get("Kategori"), r.get("Ticker")))
+        if vt is None or vt <= bugun:
+            continue
+        net = float(r["Satış Fiyatı"]) * float(r["Miktar"]) - float(r["Komisyon (₺)"] or 0) - float(r["Vergi (₺)"] or 0)
+        satir.append([r.get("Ticker"), str(r.get("Satış Tarihi"))[:10], vt, round(net, 2)])
+    return pd.DataFrame(satir, columns=kol)
+
+
+def alim_nakit_kontrolu(tutar: float, hesap: dict) -> dict:
+    """Yeni alimin nakitle karsilanip karsilanmadigi. hesap = get_cash_balance(...) sonucu.
+    Doner: {"tutar", "kullanilabilir", "bekleyen", "eksik" (>0 ise kullanilabilir nakit yetmiyor),
+            "sermaye_eksigi" (bekleyen para geldikten sonra bile eksik kalan; ek sermaye onerisi bu kadar)}"""
+    tutar = round(float(tutar or 0), 2)
+    kul = float(hesap.get("kullanilabilir_nakit", hesap.get("nakit_bakiye", 0)) or 0)
+    bek = float(hesap.get("valorde_bekleyen", 0) or 0)
+    # Nakit zaten eksideyse gercek eksik, alim tutari + mevcut acik kadardir.
+    eksik = round(max(0.0, tutar - kul), 2)
+    sermaye_eksigi = round(max(0.0, tutar - (kul + bek)), 2)
+    return {"tutar": tutar, "kullanilabilir": round(kul, 2), "bekleyen": round(bek, 2),
+            "eksik": eksik, "sermaye_eksigi": sermaye_eksigi}
+
+
 def get_cash_balance(user_id: int, portfolio_rows: list = None,
                       sales_df: pd.DataFrame = None,
                       capital_df: pd.DataFrame = None) -> dict:
@@ -596,8 +679,16 @@ def get_cash_balance(user_id: int, portfolio_rows: list = None,
 
     toplam_alis_maliyeti = acik_pozisyon_maliyeti + satilmis_lot_maliyeti
     nakit = net_sermaye - toplam_alis_maliyeti + net_satis_geliri
+    # v2.0.7.460: valorde bekleyen satis parasi nakitte sayilir ama henuz KULLANILAMAZ
+    try:
+        _bek = valorde_bekleyen_satislar(sales_df)
+        valorde_bekleyen = float(_bek["Net Hasılat"].sum()) if not _bek.empty else 0.0
+    except Exception:
+        valorde_bekleyen = 0.0
 
     return {
+        "valorde_bekleyen": round(valorde_bekleyen, 2),
+        "kullanilabilir_nakit": round(nakit - valorde_bekleyen, 2),
         "net_sermaye": round(net_sermaye, 2),
         "acik_pozisyon_maliyeti": round(acik_pozisyon_maliyeti, 2),
         "satilmis_lot_maliyeti": round(satilmis_lot_maliyeti, 2),

@@ -692,6 +692,43 @@ en az iki bağımsız haber kaynağı vermeden kaydedilmez, tahmin yazılmaz.
   dönük olarak o ayın günlerine dağıtılır. Tamamlanmış ama kaydedilmemiş
   bir ay varsa grafiğin altında "eksik ay" uyarısı görünür.
 
+## 4.6 Sermaye ve Nakit Durumu
+
+Portföyüm sayfasının altındaki bu bölüm hesabınızdaki parayı izler.
+
+- **Net Yatırılan Sermaye:** "Sermaye Hareketi Ekle" ile kaydettiğiniz
+  para yatırmaların toplamından para çekmeler çıkarılarak bulunur.
+- **Nakit:** net sermaye − bütün alışların maliyeti + satışlardan gelen
+  net para (komisyon ve vergi düşülmüş).
+- **Kullanılabilir Nakit ve valör (v2.0.7.460):** Satış parası hesaba
+  hemen geçmez. BIST'te satıştan 2 iş günü sonra (T+2), fonlarda fona
+  göre 0-4 iş günü sonra (Takasbank'ın 8 Ekim 2026 listesi; listede
+  olmayan fon için 2 iş günü varsayılır), kripto, döviz ve madende hemen
+  (varsayım). Hesaba geçmemiş para "Valörde bekleyen" olarak ayrı
+  gösterilir ve hangi satışın parasının hangi gün geçeceği listelenir.
+  Bu para yeni alımda kullanılamaz. Resmi tatiller hesaba katılmaz,
+  geçiş tarihi bir gün kayabilir.
+- **Nakit eksiye düşerse:** gerçekte para olmadan alım yapılamayacağı
+  için büyük olasılıkla bir para yatırma kaydı eksiktir. Bölüm bunu
+  uyarır ve eksik tutarı seçtiğiniz tarihle tek tıkla "para yatırma"
+  olarak kaydetmeyi önerir.
+
+**Alım sırasında nakit kontrolü (v2.0.7.460):** Yeni pozisyon eklerken
+alım tutarı (miktar × alış fiyatı) kullanılabilir nakdi aşıyorsa sistem
+sorar:
+
+1. **Eksik tutarı para yatırma olarak kaydet ve ekle:** eksik kadar
+   sermaye girişi alış tarihiyle kaydedilir, sonra pozisyon eklenir.
+   Satış parası valörde bekliyorsa önerilen tutar, o para geldikten
+   sonra bile eksik kalan kısımdır.
+2. **Sermaye kaydetmeden ekle:** pozisyon eklenir; nakit eksiye
+   düşebilir.
+3. **Vazgeç.**
+
+Eksik, valörde bekleyen satış parası gelince kapanıyorsa bu da yazılır:
+gerçekte o alım para hesaba geçmeden yapılamaz, alış tarihini buna göre
+girin.
+
 # 5. E-Posta ve Uyarı Ayarları
 
 ## 5.1 Günlük Optimizasyon ve Portföy Raporu
