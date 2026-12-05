@@ -6,8 +6,10 @@ kriptoparalar — tek bir ekranda birlikte değerlendiren, kişisel bir
 finansal takip ve sinyal terminalidir.
 
 Sistem üç temel işi yapar: (1) piyasadaki binlerce varlığı sürekli
-güncellenen, yaklaşık 15 dakika gecikmeli canlı verilerle tarayıp bir
-bileşik puanla (Optima Skoru) sıralar, (2) sizin gerçek portföyünüzü
+güncellenen, yaklaşık 15 dakika gecikmeli canlı verilerle tarar; her
+varlığın genel durumunu ve uyarılarını bir bileşik puanla (Optima Skoru)
+özetler, alım önerilerini ise yükseliş trendindeki ve aldığı risk başına
+en çok kazandıran varlıklardan (Trend-Risk) seçer, (2) sizin gerçek portföyünüzü
 takip eder, kâr/zarar hesaplar ve size özel raporlar gönderir, (3)
 elinizdeki bir varlık kâr realizasyonu fırsatı sunduğunda otomatik
 olarak sizi uyarır.
@@ -140,9 +142,13 @@ içindir.</p></td>
 # 3. Ana Sayfa — Bütçe Optimizasyonu
 
 Ana Sayfa, girdiğiniz bütçeyi ve risk tercihinizi temel alarak, o an
-piyasadaki en güçlü sinyalli varlıklara genel bir optima skoru vererek,
-aralarında kâr maksimizasyonunu gözetecek şekilde akıllıca dağıtan bir
-öneri motorudur. Beş varlık sınıfını (BIST, TEFAS, Döviz, Maden, Kripto)
+yükseliş trendinde olan ve aldığı risk başına en çok kazandıran
+varlıkları (Trend-Risk) seçip bütçenizi aralarında dağıtan bir öneri
+motorudur. Her varlığın yanında genel durumunu ve uyarılarını özetleyen
+Optima Skoru da gösterilir; seçimi Optima Skoru değil Trend-Risk sırası
+belirler (geri testlerde Trend-Risk'le seçim, Optima Skoru'yla seçimden
+daha iyi sonuç verdi; Optima Skoru'nu ek alım şartı yapmak da sonucu
+tutarlı biçimde iyileştirmedi - 5 Aralık 2026). Beş varlık sınıfını (BIST, TEFAS, Döviz, Maden, Kripto)
 aynı anda değerlendirir.
 
 ## 3.1 Sol Panelden Ayarlar
@@ -357,39 +363,55 @@ unutmayın. Yatırım tavsiyesi değildir.</p></td>
 </tbody>
 </table>
 
-## 3.5 Optima Skoru Nasıl Hesaplanır?
+## 3.5 Optima Skoru: Ne İşe Yarar, Nasıl Hesaplanır?
 
-- RSI Zonu — %25 ağırlık. Aşırı satım bölgesi (RSI \< 30) yüksek puan
-  alır.
+**Görevi (5 Aralık 2026):** Optima Skoru bir varlığın **genel durumunu ve
+uyarılarını** tek sayıda özetler: aşırı ısınmış mı, son ayı nasıl geçti,
+ne kadar oynak, (hissede) ucuz mu, hakkında tedbir ya da KAP uyarısı var
+mı, geçmişi yeterince uzun mu. **Alım seçimini ve AL / SAT / TUT İZLE
+sinyalini belirlemez**; onları Trend-Risk kuralı belirler (bkz. 3.2 ve
+3.3). İki puan farklı sorulara cevap verir: Optima "varlık şu an ne
+durumda?", Trend-Risk "alınabilecekler arasında hangisi önde?". Bu
+yüzden istikrarlı yükselen bir varlık (örneğin dolar ya da para
+piyasası fonu) Optima'da düşük, Trend-Risk'te yüksek çıkabilir: Optima,
+RSI 70'i geçen güçlü yükselişleri "aşırı ısınmış" sayıp puan vermez.
 
-- Momentum / Getiri — %35 ağırlık. Son aylık ve haftalık getiri
-  trendleri.
+**Hesap (puan olarak, en fazla 100):**
 
-- Volatilite — %15 ağırlık. Aşırı oynaklık puanı düşürür. Hisseler ve
-  fonlar aynı ölçüyle değerlendirilmez: her varlığın oynaklığı **kendi
-  grubu içinde** sıralanır (fonlarda kendi fon türü içinde). Grubunun en
-  az oynak %25'i 15 puan, sonraki %25'i 10, sonraki %25'i 5, en oynak
-  %25'i 0 puan alır (v2.0.7.441).
+| Parça | En fazla | Puanlama |
+|---|---|---|
+| RSI bölgesi | 25 | RSI 40-60: 25 · 35-40 ya da 60-65: 18 · 30-35 ya da 65-70: 10 · 30'un altı ya da 70'in üstü: 0 |
+| Momentum (son 1 aylık getiri) | 35 | %30 ve üstü: 35 · %20: 30 · %10: 24 · %5: 18 · %0: 10 · -%5: 4 · daha düşük: 0 |
+| Oynaklık | 15 | Kendi grubu içinde (fonlarda kendi fon türü içinde) en sakin %25: 15 · sonraki %25: 10 · sonraki %25: 5 · en oynak %25: 0 (v2.0.7.441) |
+| Temel analiz (yalnız BIST, veri varsa) | 25 | F/K 12'nin altı: 10, 25'in altı: 5 · PD/DD 1,5'in altı: 8, 3'ün altı: 4 · temettü verimi %8'in üstü: 7, %4'ün üstü: 3 |
 
-- Fon para akışı — yalnız TEFAS fonları için. Son 20 işlem gününde fonun
-  pay sayısı %2'den fazla arttıysa (net para girişi) skora +5, %2'den
-  fazla azaldıysa (net para çıkışı) -5 puan eklenir; arası etkisizdir
+- Temel verisi olmayan varlıklarda (fonlar, döviz, madenler, kripto ve
+  temel verisi eksik hisseler) ilk üç parçanın toplamı (en fazla 75)
+  100'e ölçeklenir. Örnek: RSI 98,6 (0 puan), 1 aylık getiri +%1,64
+  (10 puan), en sakin çeyrek (15 puan) → 25 × 100/75 = 33,3.
+- TEFAS fonlarında son 20 işlem gününde pay sayısı %2'den fazla arttıysa
+  (net para girişi) +5, %2'den fazla azaldıysa (net çıkış) -5 puan
   (v2.0.7.442).
+- **Uyarılar skoru düşürür:** tedbirli ya da işleme kapalı varlıkta skor
+  0'a sabitlenir; KAP'ın ağır uyarısında (brüt takas, işlem sırası
+  kapatma, konkordato vb.) skor 0, orta uyarısında ("KAP DİKKAT") yarıya
+  iner; hissede aşırı yüksek PD/DD kademeli kesinti getirir; onaylanmış
+  olumsuz haberler skoru düşürür; geçmişi kısa varlıklarda yaşa göre
+  kesinti uygulanır (1 yıl altı %30, 1-2 yıl %20, 2-3 yıl %10; "YAŞ
+  KESİNTİSİ"). Bu kesintiler
+  yalnız Optima Skoru'nu düşürür; alımı engelleyen tedbir ve uyarılar
+  ayrıca sinyal etiketiyle (İŞLEME KAPALI, KAP DİKKAT, SINIRLI VERİ)
+  gösterilir.
 
-- Temel Analiz — %25 ağırlık. P/E, beta, temettü verimi (BIST için KAP
-  verisi).
+**Hangi stratejide ne yapar?** Varsayılan **Trend-Risk**'te bilgi ve
+uyarı olarak gösterilir. İsteğe bağlı **Optimal Dağılım** ve **Kategorik
+Dağılım** stratejilerinde seçim hâlâ Optima Skoru'na göre yapılır (bkz.
+3.3). Fırsat Radarı'nın eşik alarmı (bkz. Bölüm 6) da Optima Skoru'nu
+izler.
 
-v2.0.7.448'den beri Optima Skoru sinyali (AL / SAT / TUT İZLE) ve
-varsayılan Trend-Risk stratejisinin seçimini belirlemez; Trend-Risk'te
-bilgi olarak gösterilir. "Optimal Dağılım" ve "Kategorik Dağılım"
-stratejilerinde seçim hâlâ Optima Skoru'na göre yapılır. Görece genç
-varlıklardaki "YAŞ KESİNTİSİ" yalnız Optima Skoru'nu düşürür, sinyali
-etkilemez (v2.0.7.451).
-
-Skor, uygulama genelinde tek kaynaktan gelir: Ana Sayfa önerileri, BIST
-listesi, Portföyüm ve detay sayfası, aynı varlık için her zaman aynı
-Optima Skoru'nu gösterir. Fırsat Radarı'nın alarm e-postaları da (bkz.
-Bölüm 6) aynı formülü kullanır.
+Skor uygulama genelinde tek kaynaktan gelir: Ana Sayfa, kategori
+sayfaları, Portföyüm ve detay sayfası aynı varlık için her zaman aynı
+Optima Skoru'nu gösterir.
 
 ## 3.6 Kategori Dağılımı (Pasta Grafiği)
 
@@ -528,7 +550,7 @@ sıfır).</p></td>
 | Toplam Değer | Adet × Güncel Fiyat                   |
 | K/Z (TL)     | Toplam Değer − (Adet × Alış)          |
 | K/Z %        | (Güncel − Alış) / Alış × 100          |
-| Optima Skor  | Varlığın mevcut sinyal puanı (0-100)  |
+| Optima Skor  | Varlığın genel durum ve uyarı puanı (0-100); sinyali belirlemez |
 | Alış Tarihi  | Pozisyonu açtığınız gün               |
 
 Bir pozisyona tıkladığınızda açılan detay grafiği, BIST detay
@@ -1268,7 +1290,7 @@ Bu bölüm, uygulama genelinde karşınıza çıkan sayısal göstergelerin ne
 
 | **Terim**                                                  | **Anlamı**                                                                                                                                                                                                                                                         |
 |------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Optima Skoru                                               | 0-100 arası bileşik puan. RSI zonu, momentum, volatilite ve temel analizin ağırlıklı ortalamasıdır. Bilgi amaçlıdır; v2.0.7.448'den itibaren sinyali belirlemez (bkz. Sinyal).                                                                     |
+| Optima Skoru                                               | 0-100 arası genel durum ve uyarı puanı: RSI bölgesi, 1 aylık getiri, oynaklık ve (BIST'te) temel analiz; tedbir, KAP uyarısı ve kısa geçmiş skoru düşürür (bkz. 3.5). Sinyali ve Ana Sayfa seçimini belirlemez; seçim Trend-Risk'tendir.                     |
 | RSI (Göreceli Güç Endeksi)                                 | 0-100 arası bir momentum göstergesi. 30'un altı "aşırı satım" (fiyat aşırı düşmüş olabilir), 70'in üzeri "aşırı alım" (fiyat aşırı yükselmiş olabilir) bölgesi sayılır. Tek başına alım/satım sinyali değildir, diğer göstergelerle birlikte değerlendirilmelidir. |
 | MACD                                                       | İki farklı hareketli ortalamanın (genelde 12 ve 26 günlük) farkına dayanan bir trend/momentum göstergesi. MACD çizgisinin sinyal çizgisini yukarı kesmesi genelde yükseliş, aşağı kesmesi düşüş sinyali olarak yorumlanır.                                         |
 | MA20 / MA50                                                | Son 20 veya 50 günün ortalama kapanış fiyatı (hareketli ortalama). Fiyat bu ortalamaların üzerindeyse kısa/orta vadeli trend yukarı, altındaysa aşağı yönlü kabul edilir.                                                                                          |
