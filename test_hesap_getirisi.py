@@ -89,5 +89,47 @@ lot = H.lotlar([{"ticker": "A", "asset_type": "BIST", "quantity": 10, "avg_cost"
 r, b = H.zaman_agirlikli_getiri(lot, [{"Tip": "DEPOSIT", "Tutar": 600, "Tarih": "2026-11-05"}], {"A": seri([100] * 10)}, g)
 ok(b["ortuk_para_yatirma"] == 1000 and b["ortuk_eslesmeyen"] == 400, f"ortuk 1.000, 600 sonradan eslesti, 400 eslesmedi: {b['ortuk_eslesmeyen']}")
 
+# 11) v2.0.7.470: baslangictan ONCE alinmis lot = acilis pozisyonu, baslangic gununun piyasa degeriyle baslar.
+# Bahri'nin altini: maliyet 100 (kayitli), baslangic gunu piyasa 125, sonra %2 artar -> cizgi 0'dan baslar, +%2 gosterir
+# (eskiden maliyetle piyasa farki ilk gunde sahte +%25 uretirdi)
+gb = pd.date_range("2026-11-05", "2026-11-10", freq="D")
+fb = pd.Series([125.0, 125, 125, 125.0 * 1.02, 125.0 * 1.02, 125.0 * 1.02], index=gb)
+lot = H.lotlar([{"ticker": "G", "asset_type": "MADEN", "quantity": 10, "avg_cost": 100, "purchase_date": "2026-11-01"}], [])
+r, b = H.zaman_agirlikli_getiri(lot, [], {"G": fb}, gb)
+ok(abs(r.iloc[0]) < 1e-9 and abs(r.iloc[-1] - 2.0) < 1e-9,
+   f"acilis pozisyonu baslangic piyasa degeriyle baslar (0'dan), sonraki %2 gorunur: {r.iloc[0]:.2f} -> {r.iloc[-1]:.2f}")
+ok(abs(b["deger"].iloc[0] - 1250) < 1e-9, f"baslangic hesap degeri 10 x 125 = 1.250: {b['deger'].iloc[0]}")
+
+# 12) baslangic gunu tatil/hafta sonu: onceki kapanis kullanilir (eskiden NaN -> alis fiyati -> sahte sicrama)
+gh = pd.date_range("2026-11-07", "2026-11-10", freq="D")                   # 7 Kasim Cumartesi
+fh = pd.Series([200.0, 210.0], index=pd.to_datetime(["2026-11-06", "2026-11-09"]))
+lot = H.lotlar([{"ticker": "H", "asset_type": "BIST", "quantity": 1, "avg_cost": 150, "purchase_date": "2026-10-01"}], [])
+r, b = H.zaman_agirlikli_getiri(lot, [], {"H": fh}, gh)
+ok(abs(b["deger"].iloc[0] - 200) < 1e-9 and abs(r.iloc[0]) < 1e-9, f"hafta sonu baslangicinda onceki kapanis (200): {b['deger'].iloc[0]}")
+ok(abs(r.iloc[-1] - 5.0) < 1e-9, f"9 Kasim 210: +%5: {r.iloc[-1]:.2f}")
+
+# 13) kiyas_baslangici ve baslangicta_elde (Bahri'nin dekontlari: ilk alis 04.09.2025, kaynakli veri 01.04.2026)
+ok(H.kiyas_baslangici("2025-09-04", "2026-04-01") == pd.Timestamp("2026-04-01"), "ilk alis eskiyse baslangic = en erken kaynakli tarih")
+ok(H.kiyas_baslangici("2026-08-03", "2026-04-01") == pd.Timestamp("2026-08-03"), "ilk alis yeniyse baslangic = ilk alis")
+ok(H.kiyas_baslangici(None, "2026-04-01") is None, "lot yoksa baslangic yok")
+satis = [{"Ticker": "ALTIN_TRY", "Kategori": "MADEN", "Miktar": q, "Alış Fiyatı": f, "Alış Tarihi": a,
+          "Satış Fiyatı": 6063.19, "Satış Tarihi": s, "Komisyon (₺)": 0, "Vergi (₺)": 0}
+         for q, f, a, s in [(1.87, 4830.9, "2025-09-04", "2026-01-20"), (0.25, 4830.9, "2025-09-04", "2026-07-31"),
+                            (0.75, 5493.8, "2025-10-11", "2026-07-31"), (1.43, 5493.8, "2025-10-11", "2026-07-31"),
+                            (0.91, 7273.3, "2026-03-16", "2026-07-31"), (1.17, 6973.6, "2026-05-02", "2026-07-31")]]
+lt = H.lotlar([], satis)
+el = dict(H.baslangicta_elde(lt, "2026-04-01"))
+ok(abs(el["ALTIN_TRY"] - 3.34) < 1e-9, f"01.04.2026'da eldeki altin: 0,25+0,75+1,43+0,91 = {el['ALTIN_TRY']:.2f} g (Jan satisi 1,87 hesaba girmez)")
+ok(H.baslangicta_elde(lt, "2025-01-01") == [], "baslangic ilk alistan once: elde pozisyon yok")
+
+# 14) uctan uca: dekont lotlari, baslangic 01.04.2026; Nisan'da hesap, altinin Nisan hareketini izler
+gu = pd.date_range("2026-04-01", "2026-05-03", freq="D")
+alt = pd.Series([6879.0 if d < pd.Timestamp("2026-05-01") else 6973.59 for d in gu], index=gu)
+alt.loc[pd.Timestamp("2026-04-30")] = 6879.0 * 1.0057
+r, b = H.zaman_agirlikli_getiri(lt, [], {"ALTIN_TRY": alt}, gu)
+nisan = (1 + r.loc["2026-04-30"] / 100) / (1 + r.loc["2026-04-01"] / 100) - 1
+# acilis degeri: eldeki altin 3,34 g (bu test setinde) x piyasa; getiri yalniz fiyat hareketinden gelir (nakit payi olabilir)
+ok(0 < nisan * 100 <= 0.57 + 1e-9, f"Nisan'da hesap getirisi altin hareketini (+%0,57) asmaz ve sahte +%22 yok: {nisan * 100:.2f}")
+
 print(f"\n{sum(SONUC)}/{len(SONUC)} TAMAM")
 assert all(SONUC)

@@ -5749,6 +5749,11 @@ def _benchmark_close_series(df):
 # basliyor, eksik gun bfill ile SONRAKI kapanisla doluyordu (29 Ekim baslangic: BIST 100 bazi 30 Ekim 10.759,6
 # oldu, grafik +%1,20 gosterdi; dogrusu 28 Ekim 11.165,4 bazla -%2,48). Altin/Dolar ayni sorundan etkileniyordu.
 KIYAS_BAZ_TAMPON_GUN = 10
+# v2.0.7.470: kiyas verisinin (ENAG aylik, 2 yillik tahvil, repo) KAYNAKLI basladigi en erken gun. Hesabin ilk alisi
+# bundan eskiyse (Bahri'nin ING dekontlari: altin 2025 Eylul'den beri birikmis) karsilastirma bu gunden baslar ve o
+# gune kadarki pozisyonlar baslangic gununun piyasa degeriyle acilis sayilir. Yeni kaynakli veri eklenirse ONCE bu
+# tarih geriye cekilir (PROJE_NOTLARI.md v470).
+KIYAS_EN_ERKEN_TARIH = pd.Timestamp("2026-04-01")
 
 
 def _kiyas_periyodu(gun_farki: int) -> str:
@@ -5891,7 +5896,9 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
     # (kapanan islemler dahil); kapanan varliklarin fiyat gecmisi de cekilir.
     import hesap_getirisi as _hg
     _lotlar = _hg.lotlar(portfolio, list(satislar or ()))
-    _hesap_bas = _hg.baslangic_tarihi(_lotlar)
+    _hesap_ilk_alis = _hg.baslangic_tarihi(_lotlar)
+    # v2.0.7.470: karsilastirma baslangici = max(ilk alis, kaynakli kiyas verisinin en erken gunu)
+    _hesap_bas = _hg.kiyas_baslangici(_hesap_ilk_alis, KIYAS_EN_ERKEN_TARIH)
     _ek_varliklar = tuple(sorted({(str(_x.get("Ticker")), _x.get("Kategori") or "BIST") for _x in (satislar or ())
                                   if _x.get("Ticker")}))
     _cek = _kiyaslama_ticker_serileri_cek(
@@ -5939,17 +5946,20 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
             continue
         _ilk = _hs.first_valid_index()
         _son_gun = _l["satis"] if _l["satis"] is not None else _gun_araligi[-1]
-        if _ilk is not None and _ilk > _l["alis"] and _l["alis"] < _son_gun:
+        _ref_alis = max(_l["alis"], pd.Timestamp(_baslangic))    # v2.0.7.470: baslangictan onceki lotlar icin baslangic
+        if _ilk is not None and _ilk > _ref_alis and _ref_alis < _son_gun:
             _gec_baslayan.append((_l["ticker"], _ilk))
     _gec_baslayan = sorted({(t, i) for t, i in _gec_baslayan})
     # v2.0.7.464 (Bahri: "Hesabimin ilk alisi Nisan ayinda miydi?"): baslangici belirleyen kayit gosterilir
     _ilk_lotlar = sorted([_l for _l in _lotlar if _hesap_bas is not None and _l["alis"] == _hesap_bas],
                          key=lambda _l: _l["ticker"])
+    _acilis_pozisyon = _hg.baslangicta_elde(_lotlar, _hesap_bas)      # v2.0.7.470
     _ilk_kayit = [(_l["ticker"], "satış kaydı (satış " + _l["satis"].strftime("%d.%m.%Y") + ")"
                    if _l["satis"] is not None else "açık pozisyon") for _l in _ilk_lotlar]
     _sonuc = {"Portföyünüz": _portfoy_getiri,
               "__bilgi": {"baslangic": _baslangic, "ortuk": _hg_bilgi["ortuk_para_yatirma"],
-                          "ilk_kayit": _ilk_kayit,
+                          "ilk_kayit": _ilk_kayit, "ilk_alis": _hesap_ilk_alis,
+                          "acilis_pozisyon": _acilis_pozisyon,
                           "ortuk_eslesmeyen": _hg_bilgi.get("ortuk_eslesmeyen", 0.0),
                           "fiyatsiz": _hg_bilgi["fiyatsiz"], "gec_baslayan": _gec_baslayan}}
     # v2.0.7.466 (Bahri, 5 Aralik 2026: "hicbir varlik sifirdan baslamamali, her birinin degeri nisanda ne kadarsa
@@ -6281,12 +6291,22 @@ def _render_karsilastirma(_cur_user, portfolio):
     _seviye = _seriler_ham.get("__seviye", {})   # v2.0.7.466
     _hb = _hg_bilgi.get("baslangic")
     st.caption(
-        f"Hesabınızın ilk alışından ({_hb.strftime('%d.%m.%Y') if _hb else '-'}) bugüne günlük kümülatif getiri - "
+        f"Karşılaştırma başlangıcından ({_hb.strftime('%d.%m.%Y') if _hb else '-'}) bugüne günlük kümülatif getiri - "
         "TSO'da olan/olmayan diğer araçlarla karşılaştırmalı. **Portföyünüz** çizgisi hesabın **zaman ağırlıklı "
         "getirisidir**: kapanan işlemler dahildir, para yatırma/çekme ve yeni alım çizgiyi sıçratmaz (yalnız "
         "fiyat hareketleri getiri sayılır)."
     )
-    if _hg_bilgi.get("ilk_kayit"):
+    _ilk_alis = _hg_bilgi.get("ilk_alis")
+    if _ilk_alis is not None and _hb is not None and pd.Timestamp(_ilk_alis).date() < pd.Timestamp(_hb).date():
+        # v2.0.7.470: ilk alis, kaynakli kiyas verisinin basladigi gunden eski
+        _acilis = _hg_bilgi.get("acilis_pozisyon") or []
+        st.caption(
+            f"Hesabınızın ilk alışı {pd.Timestamp(_ilk_alis).strftime('%d.%m.%Y')}; ancak ENAG, devlet tahvili ve repo "
+            f"verisi kaynaklı olarak {pd.Timestamp(_hb).strftime('%d.%m.%Y')} tarihinden itibaren var. Karşılaştırma bu "
+            "tarihte başlar; o gün elinizde olan pozisyonlar o günün piyasa değeriyle başlangıç alındı"
+            + (": " + ", ".join(f"{t} ({fmt_tr(a)})" for t, a in _acilis) if _acilis else "")
+            + ". Bu pozisyonların gerçek alış tarihi/fiyatı kâr/zarar hesabında kullanılır, grafikte kullanılmaz.")
+    elif _hg_bilgi.get("ilk_kayit"):
         st.caption("Hesabın başlangıcı " + (_hb.strftime('%d.%m.%Y') if _hb else "-") + ": "
                    + "; ".join(f"{t} alışı ({k})" for t, k in _hg_bilgi["ilk_kayit"])
                    + ". Tarih yanlışsa Tüm İşlem Geçmişi'nden ilgili kaydın alış tarihini düzeltebilirsiniz.")

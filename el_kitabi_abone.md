@@ -688,6 +688,15 @@ aylar artık "(varsayım)" değildir. İki kayıt arasındaki günlerde son
 kayıtlı oran kullanılır. Vadeli Mevduat için bu dönemin ölçülmüş verisi
 henüz yoktur, o aylar "(varsayım)" olarak kalır.
 
+**Karşılaştırmanın başlangıcı (v2.0.7.470):** Karşılaştırma, hesabınızın ilk
+alışından ya da ENAG, devlet tahvili ve repo verisinin kaynaklı olarak
+başladığı tarihten (01.04.2026) hangisi geçse oradan başlar. İlk alışınız
+daha eskiyse (örneğin altın 2025 Eylül'den beri birikmişse) grafik
+01.04.2026'da başlar; o gün elinizde olan pozisyonlar o günün piyasa
+değeriyle başlangıç alınır. Gerçek alış tarihi ve fiyatınız yalnızca
+gerçekleşmiş kâr/zarar hesabında kullanılır. Grafiğin altındaki not bunu
+yazar.
+
 **Pozisyon Bazlı Getiri Karşılaştırması (v2.0.7.469):** Aynı biçimde,
 portföyünüzdeki her varlığın ay ay değişim oranını ve ENAG aylık
 enflasyonunu tek grafikte ve altında tabloda gösterir. Grafik en eski
