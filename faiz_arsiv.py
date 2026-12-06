@@ -74,9 +74,18 @@ def mevduat_cek():
 
 
 def tahvil2y_ayikla(html: str):
-    """doviz.com/tahvil HTML'inden 'TR 2 Yillik Tahvil Faizi' degeri (yuzde) ya da None."""
-    m = re.search(r'TR\s*2\s*Y[ıi]ll[ıi]k\s*Tahvil\s*Faizi\s*</a>\s*</td>\s*<td[^>]*>\s*([\d.]+,[\d]+)\s*</td>',
-                  html or "", re.I | re.S)
+    """doviz.com/tahvil HTML'inden 'TR 2 Yillik Tahvil Faizi' degeri (yuzde) ya da None.
+    v2.0.7.467: doviz.com ~10 Kasim 2026'da etiketi 'TR 2 Yillik' -> 'Turkiye 2 Yillik' yapti, satir artik
+    <tr data-name="Turkiye 2 Yillik Tahvil Faizi"> ve deger 3 ondalikli ("41,940"); eski kalip hic eslesmedigi icin
+    10 Kasim'dan beri tahvil kaydedilmemisti. Iki bicim de taninir; deger satirin ILK text-bold hucresidir."""
+    h = html or ""
+    m = re.search(r'<tr[^>]*data-name="(?:TR|T[üu]rkiye)\s*2\s*Y[ıi]ll[ıi]k\s*Tahvil\s*Faizi"[^>]*>(.*?)</tr>', h, re.I | re.S)
+    if m:
+        d = re.search(r'<td[^>]*class="[^"]*text-bold[^"]*"[^>]*>\s*([\d.]+,\d+)\s*</td>', m.group(1), re.I | re.S)
+        if d:
+            return _tr_float(d.group(1))
+    m = re.search(r'(?:TR|T[üu]rkiye)\s*2\s*Y[ıi]ll[ıi]k\s*Tahvil\s*Faizi\s*(?:</div>\s*)*</a>\s*</td>\s*<td[^>]*>\s*([\d.]+,[\d]+)\s*</td>',
+                  h, re.I | re.S)
     return _tr_float(m.group(1)) if m else None
 
 
@@ -166,6 +175,9 @@ def _bugun_trt() -> datetime.date:
     return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).date()
 
 
+BAYAT_GUN = 3   # v2.0.7.467: bu kadar gundur yazilmayan seri icin alarm (hafta sonu + tatil payi)
+
+
 def calistir(db_mod, mevduat_fn=mevduat_cek, tahvil_fn=tahvil2y_cek, repo_fn=repo_gecmis_cek, simdi=None, zorla=False) -> dict:
     """Her seri icin: son guncelleme YENILEME_SAAT'ten yeniyse atla (zorla=True ise hep cek); degilse kaynaktan cek ve arsive yaz.
     Donus: {seri: 'yazildi N' | 'atlandi' | 'HATA: ...'}"""
@@ -215,9 +227,15 @@ def main(argv=None) -> int:
         sonuc = calistir(db, zorla=a.zorla)
         for k, v in sonuc.items():
             print(f"[faiz_arsiv] {k}: {v}")
+        bayat = []
         for k in SERILER:
-            print(f"[faiz_arsiv] arsiv durumu {k}: {db.faiz_arsiv_kayit_sayisi(k)} kayit, son yazim {db.faiz_arsiv_son_guncelleme(k)}")
-        return 0
+            son = db.faiz_arsiv_son_guncelleme(k)
+            print(f"[faiz_arsiv] arsiv durumu {k}: {db.faiz_arsiv_kayit_sayisi(k)} kayit, son yazim {son}")
+            # v2.0.7.467: tahvil 10 Kasim'dan 6 Aralik'a kadar sessizce yazilmamisti -> 3 gunden eski seri ALARM
+            if son is not None and (datetime.datetime.now(datetime.timezone.utc) - son) > datetime.timedelta(days=BAYAT_GUN):
+                bayat.append(k)
+                print(f"::error::Faiz arsivi '{k}' {BAYAT_GUN} gunden uzun suredir yazilmiyor (son yazim {son}): {sonuc.get(k)}")
+        return 1 if bayat else 0
     except Exception as e:
         print(f"[faiz_arsiv] HATA: {e}")
         return 1

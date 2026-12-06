@@ -703,6 +703,16 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   bfill yalnız son çare). BIST 100 `start = ilk alış − 10 gün`. Eskiden
   ilk alış tatildeyse ya da periyot kısa kalınca baz SONRAKİ kapanışa
   kayıyordu (29 Ekim: BIST 100 +%1,20 göründü, gerçek −%2,48).
+- **v2.0.7.467 — Tek grafiğe dönüş + tahvil ayıklayıcı:** v466'nın küçük
+  grafikleri kaldırıldı (Bahri istemedi); `"__seviye"` yalnız hover için
+  kullanılır (`_kiyas_hover_metni`). `faiz_arsiv.tahvil2y_ayikla` doviz.com'un
+  yeni satırını (`<tr data-name="Türkiye 2 Yıllık Tahvil Faizi">`, değer
+  3 ondalıklı) tanır; eski etiket "TR 2 Yıllık" ~10.11.2026'da değişmiş,
+  tahvil o tarihten beri yazılmamıştı. `faiz_arsiv.py` artık son yazımı
+  `BAYAT_GUN` (3) günden eski seri için `::error::` basar ve 1 ile çıkar
+  (adım continue-on-error, iş durmaz). Grafik notu son kaydı eski seriyi
+  "SON KAYIT" diye yazar. 10.11-06.12 arası tahvil boşluğunun ölçülmüş
+  geçmişi yok, son oran sabit taşınır.
 - **v2.0.7.466 — Kıyaslama "kendi fiyatları":** `_kiyaslama_gunluk_serileri`
   yüzde serilerine ek olarak `"__seviye"` döndürür ({ad: seri, birim,
   ondalık, not}): Portföyünüz = `hesap_getirisi` "deger" (nakit + lot ×

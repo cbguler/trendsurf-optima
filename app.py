@@ -6051,7 +6051,11 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
             _bir.attrs["kaynak_notu"] = (
                 f"{_ad}: arşivde {len(_kayit)} günlük kayıt, ilk kayıt {_ilk.strftime('%d.%m.%Y')}"
                 + (f"; bundan önceki {_sabit_gun} gün için ilk kayıtlı oran sabit varsayıldı (ölçülmüş geçmiş değil)"
-                   if _sabit_gun > 0 else ""))
+                   if _sabit_gun > 0 else "")
+                # v2.0.7.467: son kaydi eski seri acikca yazilir (tahvil 10.11-06.12 sessizce kaydedilmemisti)
+                + (lambda _sk: (f"; SON KAYIT {_sk.strftime('%d.%m.%Y')}, sonrası için son oran sabit varsayıldı"
+                                if (pd.Timestamp(_gun_araligi[-1]) - _sk).days > 3 else ""))(
+                    pd.Timestamp(max(d for d, _ in _kayit))))
             _sonuc[_ad] = _bir
             continue
         try:
@@ -6082,10 +6086,6 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
         _enag_seri, _enag_eksik_aylar = _enflasyon_gunluk_seri(
             _enag_oranlari, _gun_araligi, _baslangic)
         _sonuc["ENAG Enflasyon"] = _enag_seri
-        _ei = _enag_seri.first_valid_index()   # v2.0.7.466: ENAG fiyat degil oran yayinlar -> endeks (ilk gun = 100)
-        _seviye["ENAG Enflasyon"] = {"seri": 100.0 * (1.0 + _enag_seri / 100.0), "birim": "endeks", "ondalik": 2,
-                                     "not": ("ENAG fiyat değil aylık oran yayınlar; endeks "
-                                             + (_ei.strftime("%d.%m.%Y") if _ei is not None else "-") + " = 100")}
         # v2.0.7.455: eksik ay yoksa onceki uyari temizlenir (eskiden bir kez yazilinca kaliyordu)
         st.session_state["_enag_eksik_aylar_uyarisi"] = _enag_eksik_aylar or None
     else:
@@ -6336,20 +6336,19 @@ def _render_karsilastirma(_cur_user, portfolio):
         # çizgi (noktalı değil) - genişlik asagida ozel olarak ayarlandı.
         "ENAG Enflasyon": "solid",
     }
-    # v2.0.7.466 (Bahri: "hicbir varlik sifirdan baslamamali" - secim "Kendi fiyatlari"): ana gorunum her aracin
-    # KENDI birimindeki seviyesi, ayri kucuk grafiklerde (birimler farkli: puan, TL, yillik %, endeks).
-    if _seviye:
-        _kiyas_kendi_fiyatlari_ciz(_seviye, _seriler, _renkler, _hb)
-    _yuzde_kap = st.expander("Aynı eksende yüzde değişim (her çizgi başlangıç gününe göre; başlangıçta hepsi %0)",
-                             expanded=not bool(_seviye))
+    # v2.0.7.467 (Bahri, 6 Aralik: "Grafikleri birbirinden ayirmissin ben bunu istemedim ... Tum varlik hareketlerini
+    # tek bir grafikte gormek isterim"): v466'nin ayri kucuk grafikleri kaldirildi, tek grafik geri geldi. Her cizginin
+    # uzerine gelince o gunku KENDI degeri de gorunur (BIST 100 puan, altin TL/gram, faiz yillik %, hesap degeri TL).
     fig = go.Figure()
     for _ad, _seri in _seriler.items():
+        _txt = _kiyas_hover_metni(_seri, _seviye.get(_ad))
         fig.add_trace(go.Scatter(
             x=_seri.index, y=_seri.values, mode="lines", name=_ad,
             line=dict(width=4 if _ad in ("Portföyünüz", "ENAG Enflasyon") else 2.75,
                       color=_renkler.get(_ad, "#374151"),
                       dash=_desenler.get(_ad, "solid")),
-            hovertemplate="<b>" + _ad + "</b>: %{y:.2f}%<extra></extra>",
+            text=_txt,
+            hovertemplate="<b>" + _ad + "</b>: %{y:.2f}%<br>%{x|%d.%m.%Y}%{text}<extra></extra>",
         ))
         # v2.0.7.169: çizginin sağ ucuna doğrudan etiket - hover'a gerek
         # kalmadan hangi çizginin hangi varlık olduğu görülüyor.
@@ -6374,10 +6373,9 @@ def _render_karsilastirma(_cur_user, portfolio):
                    gridcolor="rgba(120,120,120,0.15)", zeroline=False),
         xaxis=dict(gridcolor="rgba(120,120,120,0.08)"),
         plot_bgcolor="white", paper_bgcolor="white",
-        font=dict(size=13),
+        font=dict(size=13), separators=",.",
     )
-    with _yuzde_kap:
-        st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True)
 
     _ozet = " · ".join(
         f"{_ad}: {fmt_tr_isaretli(float(_seri.iloc[-1]), 2, yuzde=True)}"
@@ -6439,55 +6437,14 @@ def _render_karsilastirma(_cur_user, portfolio):
             )
 
 
-def _kiyas_kendi_fiyatlari_ciz(seviye, yuzde, renkler, baslangic):
-    """v2.0.7.466: her arac kendi biriminde ayri kucuk grafik (2 sutun). Baslik: baslangic degeri -> bugun (% degisim)."""
-    import math as _m
-    import plotly.graph_objects as go
-    from plotly.subplots import make_subplots
-    _sira = [a for a in ("Portföyünüz", "BIST 100", "Altın", "Dolar/TL", "ENAG Enflasyon",
-                         "Vadeli Mevduat", "Devlet Tahvili", "Repo") if a in seviye]
-    if not _sira:
-        return
-    _basliklar = []
-    for _ad in _sira:
-        _v = seviye[_ad]
-        _s = _v["seri"].dropna()
-        _d = _v["ondalik"]
-        if _s.empty:
-            _basliklar.append(f"<b>{_ad}</b> ({_v['birim']}): veri yok")
-            continue
-        _ilk_t, _ilk, _son = _s.index[0], float(_s.iloc[0]), float(_s.iloc[-1])
-        _ek = ""
-        if _v["birim"] != "yıllık %" and _ilk:
-            _ek = " (" + fmt_tr_isaretli((_son / _ilk - 1) * 100, 1, yuzde=True) + ")"
-        _basliklar.append(f"<b>{_ad}</b> ({_v['birim']})<br>{_ilk_t.strftime('%d.%m.%Y')}: {fmt_tr(_ilk, _d)}"
-                          f"  ->  bugün: {fmt_tr(_son, _d)}{_ek}")
-    _satir = _m.ceil(len(_sira) / 2)
-    fig = make_subplots(rows=_satir, cols=2, subplot_titles=_basliklar, vertical_spacing=0.42 / _satir + 0.04,
-                        horizontal_spacing=0.08)
-    _x0 = pd.Timestamp(baslangic) if baslangic is not None else None
-    for _i, _ad in enumerate(_sira):
-        _v = seviye[_ad]
-        _s = _v["seri"]
-        _r, _c = _i // 2 + 1, _i % 2 + 1
-        fig.add_trace(go.Scatter(
-            x=_s.index, y=_s.values, mode="lines", name=_ad, showlegend=False,
-            line=dict(width=2.5, color=renkler.get(_ad, "#374151")),
-            hovertemplate="%{x|%d.%m.%Y}: %{y:,." + str(_v["ondalik"]) + "f} " + _v["birim"] + "<extra>" + _ad
-                          + "</extra>"), row=_r, col=_c)
-        if _x0 is not None:
-            fig.update_xaxes(range=[_x0, _s.index[-1]], row=_r, col=_c)
-    fig.update_annotations(font=dict(size=12), align="left")
-    fig.update_layout(template="plotly_white", height=250 * _satir + 40, margin=dict(l=10, r=10, t=50, b=10),
-                      plot_bgcolor="white", paper_bgcolor="white", font=dict(size=12),
-                      separators=",.", hovermode="closest")
-    fig.update_xaxes(gridcolor="rgba(120,120,120,0.08)", tickformat="%b %Y")
-    fig.update_yaxes(gridcolor="rgba(120,120,120,0.15)")
-    st.plotly_chart(fig, use_container_width=True)
-    _notlar = [f"{_ad}: {seviye[_ad]['not']}" for _ad in _sira if seviye[_ad].get("not")]
-    st.caption("Her grafik aracın kendi birimindedir (BIST 100 puan, altın ve dolar TL, faizler yıllık oran), bu yüzden "
-               "dikey eksenler birbirinden farklıdır; aynı eksende yüzde karşılaştırma aşağıdaki açılır bölümdedir. "
-               + (" | ".join(_notlar) + "." if _notlar else ""))
+def _kiyas_hover_metni(seri_yuzde, seviye):
+    """v2.0.7.467: tek grafikte her noktanin hover'ina aracin o gunku KENDI degeri (" - 12.938 puan").
+    Olculmemis faiz gunu: " - oran ölçülmedi (ilk kayıtlı oran varsayıldı)". seviye yoksa bos metin."""
+    if not seviye:
+        return [""] * len(seri_yuzde)
+    _v = seviye["seri"].reindex(seri_yuzde.index).ffill()
+    _bos = (" - oran ölçülmedi (ilk kayıtlı oran varsayıldı)" if seviye["birim"] == "yıllık %" else "")
+    return [(_bos if pd.isna(x) else f" - {fmt_tr(float(x), seviye['ondalik'])} {seviye['birim']}") for x in _v.values]
 
 
 def _render_pozisyon_karsilastirma(_cur_user, portfolio):

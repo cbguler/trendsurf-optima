@@ -28,6 +28,13 @@ HTML = ('<tr><td><a href="x" class="name">TR 2 Yıllık Tahvil Faizi</a></td><td
         '<td class="text-bold">38,46</td></tr>')
 ok(fa.tahvil2y_ayikla(HTML) == 39.59, "tahvil2y: 2 yillik deger (5 yilliga kaymaz)")
 ok(fa.tahvil2y_ayikla("<tr><td>TR 5 Yıllık Tahvil Faizi</td></tr>") is None, "tahvil2y: yoksa None")
+# v2.0.7.467: doviz.com'un 10 Kasim 2026'dan sonraki bicimi (gercek sayfadan, 6 Aralik 2026)
+YENI = ('<tr data-name="Türkiye 2 Yıllık Tahvil Faizi">\n <td>\n <a href="https://www.doviz.com/tahvil/tr-2-yillik-tahvil">'
+        '\n <img src="x.png" alt="Türkiye 2 Yıllık Tahvil Faizi" class="currency-icon">\n <div class="currency-details">'
+        '\n <div>Türkiye 2 Yıllık Tahvil Faizi</div>\n </div>\n </a>\n </td>\n <td class="text-bold">41,940</td>\n'
+        ' <td class="text-bold color-no-change">\n %0,00\n </td>\n </tr>\n <tr data-name="Türkiye 5 Yıllık Tahvil Faizi">'
+        '\n <td>x</td>\n <td class="text-bold">37,780</td>\n </tr>')
+ok(fa.tahvil2y_ayikla(YENI) == 41.94, "tahvil2y: yeni 'Turkiye 2 Yillik' satiri, 5 yilliga kaymaz")
 ok(fa.tahvil2y_ayikla("TR 2 Yıllık Tahvil Faizi</a>\n </td>\n <td class=\"x\">1.039,50</td>") == 1039.5, "tahvil2y: binlik ayrac")
 ok(not fa._makul(0) and not fa._makul(250) and fa._makul(39.6), "makul aralik")
 
@@ -138,7 +145,8 @@ class _SahteDbMod(SahteDb):
 
 
 _sm = _SahteDbMod()
-_sm.son = {k: NOW for k in fa.SERILER}
+_SIMDI = datetime.datetime.now(datetime.timezone.utc)
+_sm.son = {k: _SIMDI for k in fa.SERILER}          # v2.0.7.467: bayatlik alarmi gercek saate bakar
 _gor = []
 _orj_calistir = fa.calistir
 fa.calistir = lambda dbm_, **kw: _gor.append(kw.get("zorla")) or {"mevduat": "atlandi", "tahvil2y": "atlandi", "repo": "atlandi"}
@@ -153,6 +161,19 @@ finally:
     del sys.modules["db"]
 ok(rc == 0 and rc2 == 0 and _gor == [True, False], "main: --zorla bayragi iletilir")
 ok("arsiv durumu mevduat" in cikti.getvalue() and "arsiv durumu repo" in cikti.getvalue(), "main: arsiv durumu satirlari")
+# v2.0.7.467: 3 gunden eski seri -> ::error:: + cikis 1
+_sm.son = {"mevduat": _SIMDI, "tahvil2y": _SIMDI - datetime.timedelta(days=26), "repo": _SIMDI}
+fa.calistir = lambda dbm_, **kw: {"mevduat": "atlandi", "tahvil2y": "HATA: sayfa yapisi", "repo": "atlandi"}
+sys.modules["db"] = _sm
+try:
+    cikti = io.StringIO()
+    with contextlib.redirect_stdout(cikti):
+        rc3 = fa.main([])
+finally:
+    fa.calistir = _orj_calistir
+    del sys.modules["db"]
+ok(rc3 == 1 and "::error::Faiz arsivi 'tahvil2y'" in cikti.getvalue() and "'mevduat'" not in cikti.getvalue().split("::error::")[1],
+   "main: bayat tahvil alarmi")
 
 # ---- uygulama/workflow/db baglantilari
 SRC = open("app.py", encoding="utf-8").read()
