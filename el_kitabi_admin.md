@@ -703,6 +703,14 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   bfill yalnız son çare). BIST 100 `start = ilk alış − 10 gün`. Eskiden
   ilk alış tatildeyse ya da periyot kısa kalınca baz SONRAKİ kapanışa
   kayıyordu (29 Ekim: BIST 100 +%1,20 göründü, gerçek −%2,48).
+- **v2.0.7.468 — Aylık değişim grafiği:** `_aylik_degisim_tablosu` (builder
+  sonunda `"__aylik"`): kapanış tabanlı araçlar ham kapanıştan
+  (`_ham_kapanis`, başlangıç ayından önceki ay sonu dahil) ay sonu / önceki ay
+  sonuna kadarki son kapanış; ENAG kayıtlı aylık oran; Portföyünüz TWR
+  serisinden bileşik oran; faizler basit birikim farkı (yıllık × gün/365).
+  Faiz arşivi ilk kaydından önceki aylar `varsayim` ile işaretli.
+  `_kiyas_aylik_ciz` çizgi + tablo çizer; kümülatif grafik yalnız aylık tablo
+  hesaplanamazsa yedek. Test: test_kiyas_kendi_fiyat.py.
 - **v2.0.7.467 — Tek grafiğe dönüş + tahvil ayıklayıcı:** v466'nın küçük
   grafikleri kaldırıldı (Bahri istemedi); `"__seviye"` yalnız hover için
   kullanılır (`_kiyas_hover_metni`). `faiz_arsiv.tahvil2y_ayikla` doviz.com'un
