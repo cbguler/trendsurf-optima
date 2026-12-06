@@ -6,12 +6,8 @@ name: Altin Dekont Duzeltme (tek seferlik)
 # Is bittikten sonra bu workflow ve betik silinebilir (idempotent: ikinci calistirma 'zaten uygulanmis' der).
 
 on:
-  workflow_dispatch:
-    inputs:
-      uygula:
-        description: "true = veritabanina yaz, false = kuru calisma"
-        required: false
-        default: "false"
+  push:
+    branches: [gecici-altin-duzeltme]
 
 concurrency:
   group: altin-dekont-duzeltme
@@ -40,7 +36,7 @@ jobs:
         run: python altin_dekont_duzeltme.py
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          DUZELT: ${{ github.event.inputs.uygula == 'true' && '1' || '0' }}
+          DUZELT: ${{ hashFiles('duzelt_uygula.flag') != '' && '1' || '0' }}
           YEDEK_DOSYA: portfolio_sales_yedek.json
 
       - name: Yedegi sakla
