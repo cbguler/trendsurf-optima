@@ -175,6 +175,48 @@ def _bugun_trt() -> datetime.date:
     return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).date()
 
 
+# v2.0.7.469 (Bahri, 6 Aralik: "(varsayim) rakamlarinin gerceklerini bulup koymani istiyorum"): arsiv 11.10.2026'da
+# basliyordu, oncesi "ilk oran sabit" varsayimiydi. 2 yillik gosterge tahvil faizinin GERCEK gunluk kapanislari Gedik
+# Yatirim gunluk DIBS bultenlerinden ("2 yillik kisa vadeli tahvil faizi ... yuzde X seviyesinde gunu/haftayi
+# tamamladilar"; deger bultenden bir onceki islem gununun kapanisi). Tek seferlik, yalniz arsivin ILK kaydindan ONCEKI ve
+# kayitli olmayan gunlere yazilir. (kapanis tarihi, oran, bulten tarihi)
+TAHVIL2Y_GECMIS = (
+    ("2026-04-01", 42.68, "02.04.2026"), ("2026-04-23", 39.88, "24.04.2026"), ("2026-04-24", 40.15, "27.04.2026"),
+    ("2026-04-30", 41.22, "04.05.2026"), ("2026-05-07", 40.70, "08.05.2026"), ("2026-05-18", 43.50, "20.05.2026"),
+    ("2026-06-11", 43.69, "12.06.2026"), ("2026-06-23", 41.13, "24.06.2026"), ("2026-06-24", 40.93, "25.06.2026"),
+    ("2026-06-25", 40.65, "26.06.2026"), ("2026-07-08", 40.92, "09.07.2026"), ("2026-07-17", 41.49, "20.07.2026"),
+    ("2026-07-23", 42.46, "24.07.2026"), ("2026-07-24", 42.31, "27.07.2026"), ("2026-07-27", 42.01, "28.07.2026"),
+    ("2026-07-28", 41.88, "29.07.2026"), ("2026-07-31", 42.05, "03.08.2026"), ("2026-08-18", 40.96, "19.08.2026"),
+    ("2026-09-01", 39.93, "02.09.2026"), ("2026-09-02", 39.78, "03.09.2026"),
+)
+
+
+def gecmis_tamamla(db_mod, log=print) -> int:
+    """TAHVIL2Y_GECMIS'i arsivin ilk tahvil kaydindan onceki, kayitli olmayan gunlere yazar. Yazilan sayi."""
+    mevcut = (db_mod.faiz_arsiv_oku() or {}).get("tahvil2y", [])
+    gunler = {pd_tarih(d) for d, _ in mevcut}
+    ilk = min(gunler) if gunler else None
+    n = 0
+    for t, oran, bulten in TAHVIL2Y_GECMIS:
+        g = datetime.date.fromisoformat(t)
+        if g in gunler or (ilk is not None and g >= ilk):
+            continue
+        if db_mod.faiz_arsiv_yaz("tahvil2y", [(g, oran)], f"Gedik Yatırım günlük DİBS bülteni {bulten}"):
+            n += 1
+    if n:
+        log(f"[faiz_arsiv] tahvil2y gecmisi: {n} gunluk kapanis yazildi (Gedik DIBS bultenleri, tek seferlik)")
+    return n
+
+
+def pd_tarih(d):
+    """date/datetime/str -> date."""
+    if isinstance(d, datetime.datetime):
+        return d.date()
+    if isinstance(d, datetime.date):
+        return d
+    return datetime.date.fromisoformat(str(d)[:10])
+
+
 BAYAT_GUN = 3   # v2.0.7.467: bu kadar gundur yazilmayan seri icin alarm (hafta sonu + tatil payi)
 
 
@@ -224,6 +266,10 @@ def main(argv=None) -> int:
     db.toplu_mod_ac()
     try:
         db.init_db()
+        try:
+            gecmis_tamamla(db)              # v2.0.7.469
+        except Exception as _e_g:
+            print(f"[faiz_arsiv] tahvil2y gecmisi yazilamadi: {_e_g}")
         sonuc = calistir(db, zorla=a.zorla)
         for k, v in sonuc.items():
             print(f"[faiz_arsiv] {k}: {v}")

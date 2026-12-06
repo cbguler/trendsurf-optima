@@ -703,6 +703,14 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   bfill yalnız son çare). BIST 100 `start = ilk alış − 10 gün`. Eskiden
   ilk alış tatildeyse ya da periyot kısa kalınca baz SONRAKİ kapanışa
   kayıyordu (29 Ekim: BIST 100 +%1,20 göründü, gerçek −%2,48).
+- **v2.0.7.469 — Pozisyon aylık + tahvil geçmişi:** `_render_pozisyon_karsilastirma`
+  ana grafikle aynı `_aylik_degisim_tablosu(..., sira=[ticker..., "ENAG Enflasyon"])`
+  ve `_kiyas_aylik_ciz(..., aciklama=...)` kullanır; fiyatlar
+  `_kiyaslama_ticker_serileri_cek(portfolio, baslangic_zorla=<ilk alış ayından
+  önceki ay sonu>, ham=True)`. `faiz_arsiv.TAHVIL2Y_GECMIS` (20 günlük kapanış,
+  Gedik DİBS bültenleri) `gecmis_tamamla()` ile yalnız arşivin ilk tahvil
+  kaydından önceki, kayıtsız günlere yazılır; 6 Aralık'ta kap_risk_tarama
+  işi branch'ten bir kez çalıştırılarak yazıldı (20 kayıt). Mevduat geçmişi yok.
 - **v2.0.7.468 — Aylık değişim grafiği:** `_aylik_degisim_tablosu` (builder
   sonunda `"__aylik"`): kapanış tabanlı araçlar ham kapanıştan
   (`_ham_kapanis`, başlangıç ayından önceki ay sonu dahil) ay sonu / önceki ay

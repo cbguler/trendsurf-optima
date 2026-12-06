@@ -681,6 +681,21 @@ yer alır. İlk nokta ilk ayın kendi değişimidir; örneğin ENAG için Nisan
 - İçinde bulunulan ay, bugüne kadarki değişimdir ("Ara 2026 (6 güne
   kadar)" gibi).
 
+**Devlet Tahvili geçmişi (v2.0.7.469):** 11.10.2026 öncesi için 2 yıllık
+gösterge tahvil faizinin gerçek günlük kapanışları (Gedik Yatırım günlük
+DİBS bültenlerinden, Nisan–Eylül 2026 arası 20 gün) arşive eklendi; bu
+aylar artık "(varsayım)" değildir. İki kayıt arasındaki günlerde son
+kayıtlı oran kullanılır. Vadeli Mevduat için bu dönemin ölçülmüş verisi
+henüz yoktur, o aylar "(varsayım)" olarak kalır.
+
+**Pozisyon Bazlı Getiri Karşılaştırması (v2.0.7.469):** Aynı biçimde,
+portföyünüzdeki her varlığın ay ay değişim oranını ve ENAG aylık
+enflasyonunu tek grafikte ve altında tabloda gösterir. Grafik en eski
+alışınızın ayından başlar. Örneğin bir varlığın Haziran noktası, o
+varlığı 1 Haziran'da alsaydınız Haziran sonunda yüzde kaç değişeceğini
+gösterir. Noktanın üzerine gelince iki kapanış ve alış tarihi görünür;
+alıştan önceki aylar da varlığın o ayki değişimidir.
+
 Grafiğin altındaki "Başlangıçtan bugüne toplam değişim" satırı ve
 Enflasyona Karşı Performans bölümü ise tüm dönemin toplamını verir.
 

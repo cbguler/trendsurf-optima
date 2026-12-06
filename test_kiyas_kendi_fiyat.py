@@ -75,6 +75,22 @@ def test_aylik_degisim():
        f"tablo: {_tablolar[0].iloc[0].to_dict()} {_tablolar[0].index[-1]}")
 
 
+def test_pozisyon_sirasi_ve_aciklama():
+    """v2.0.7.469: Pozisyon Bazli grafik - kendi sirasi (ticker'lar + ENAG), gunluk ffill'li kapanis, kendi aciklamasi."""
+    gun = pd.date_range("2026-09-30", "2026-12-05")
+    btc = pd.Series(np.linspace(4000000, 2300000, len(gun)), index=gun)
+    t = NS["_aylik_degisim_tablosu"]({}, {"BTC": btc}, {"BTC": {"birim": "TL", "ondalik": 2}},
+                                     {"2026-10": 2.68, "2026-11": 1.74}, dt.date(2026, 10, 29),
+                                     pd.Timestamp("2026-12-05"), sira=["BTC", "ENAG Enflasyon"])
+    ok(list(t["oran"]) == ["BTC", "ENAG Enflasyon"] and len(t["aylar"]) == 3, f"sira/aylar: {list(t['oran'])}")
+    b = t["oran"]["BTC"]
+    ok(abs(b[0] - (btc["2026-10-31"] / btc["2026-09-30"] - 1) * 100) < 1e-9, "Ekim: 30.09 bazli tam ay")
+    ok(t["oran"]["ENAG Enflasyon"] == [2.68, 1.74, None], "ENAG Ekim/Kasim, Aralik yok")
+    _caps.clear()
+    NS["_kiyas_aylik_ciz"](t, {}, {}, aciklama="POZ")
+    ok(_caps[-1].startswith("POZ") and "Portföyünüz" not in _caps[-1], "kendi aciklamasi")
+
+
 if __name__ == "__main__":
     for _ad, _f in list(globals().items()):
         if _ad.startswith("test_") and callable(_f):
