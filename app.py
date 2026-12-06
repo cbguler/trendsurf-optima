@@ -6455,7 +6455,7 @@ def _render_karsilastirma(_cur_user, portfolio):
             )
 
 
-def _kiyas_aylik_ciz(aylik: dict, renkler: dict, desenler: dict):
+def _kiyas_aylik_ciz(aylik: dict, renkler: dict, desenler: dict, aciklama: str = None):
     """v2.0.7.468: tek grafik - x: aylar, y: o ayin degisim orani (%), her arac bir cizgi; altinda ay ay tablo."""
     import plotly.graph_objects as go
     aylar = aylik["aylar"]
@@ -6496,6 +6496,9 @@ def _kiyas_aylik_ciz(aylik: dict, renkler: dict, desenler: dict):
                           for ad, o in aylik["oran"].items()}, index=etiket)
     tablo.index.name = "Ay"
     st.dataframe(tablo, use_container_width=True)
+    if aciklama is not None:          # v2.0.7.469: Pozisyon Bazli grafigin kendi aciklamasi
+        st.caption(aciklama + (" Son ay ay içidir (bugüne kadar)." if son_kismi else ""))
+        return
     st.caption(
         "Her nokta o ayın değişim oranıdır (ay sonu / bir önceki ay sonu). BIST 100, Altın ve Dolar/TL: ay sonu "
         "kapanışlarından (noktanın üzerine gelince iki kapanış ve değerleri görünür). ENAG: açıklanan aylık E-TÜFE. "
@@ -6513,7 +6516,8 @@ _AYLIK_SIRA = ("Portföyünüz", "BIST 100", "Altın", "Dolar/TL", "ENAG Enflasy
                "Repo")
 
 
-def _aylik_degisim_tablosu(yuzde: dict, ham_kapanis: dict, seviye: dict, enag_aylik: dict, baslangic, son_gun) -> dict:
+def _aylik_degisim_tablosu(yuzde: dict, ham_kapanis: dict, seviye: dict, enag_aylik: dict, baslangic, son_gun,
+                           sira=None) -> dict:
     """v2.0.7.468: her arac icin ay ay degisim orani (%).
     - BIST 100 / Altin / Dolar: ay sonu kapanisi / onceki ay sonu kapanisi - 1 (baslangic ayi icin onceki ayin son
       kapanisi ham veriden; ENAG ile ayni tam ay tanimi).
@@ -6530,7 +6534,7 @@ def _aylik_degisim_tablosu(yuzde: dict, ham_kapanis: dict, seviye: dict, enag_ay
     def _tr(d):
         return pd.Timestamp(d).strftime("%d.%m.%Y")
 
-    for ad in _AYLIK_SIRA:
+    for ad in (sira or _AYLIK_SIRA):      # v2.0.7.469: Pozisyon Bazli grafik kendi sirasini (ticker'lar) verir
         o, m = [], []
         if ad == "ENAG Enflasyon":
             if not enag_aylik:
@@ -6632,129 +6636,65 @@ def _render_pozisyon_karsilastirma(_cur_user, portfolio):
         return
 
     import datetime as _dt_pk
-    _ticker_seri_pk, _gun_araligi_pk, _baslangic_pk = _kiyaslama_ticker_serileri_cek(portfolio)
-    if _ticker_seri_pk is None:
-        return
 
     st.divider()
     st.subheader("Pozisyon Bazlı Getiri Karşılaştırması")
-    st.caption(
-        "Deneme — portföyünüzdeki her varlığın kendi alış tarihinden "
-        "bugüne ayrı getirisi (dış araçlar olmadan, sadece kendi "
-        "varlıklarınız birbirine göre)."
-    )
-
-    _pozisyon_serileri = {}
-    _etiket_sayaci = {}
+    # v2.0.7.469 (Bahri, 6 Aralik: "Pozisyon Bazli Getiri Karsilastirmasi'ni da boyle yap. ... 1 haziranda altin
+    # alsaydim, haziran sonunda ne kadar deger kazanacakti ... bunu gormek istiyorum"): ana grafikle ayni bicim - her
+    # pozisyondaki varligin AYLIK degisim orani (ay sonu / onceki ay sonu) ve ENAG aylik enflasyonu, tek grafik + tablo.
+    _alislar_pk = {}
     for _p in portfolio:
-        _tkr = _p.get("ticker")
-        _t = _p.get("purchase_date", "")
-        if not _t or _tkr not in _ticker_seri_pk:
-            continue
+        _tkr, _t = _p.get("ticker"), _p.get("purchase_date", "")
         try:
-            _alis_tarihi_pk = pd.Timestamp(_dt_pk.date.fromisoformat(_t))
+            _ad_pk = pd.Timestamp(_dt_pk.date.fromisoformat(str(_t)[:10]))
         except Exception:
             continue
-        _s = _ticker_seri_pk[_tkr]
-        _aktif_pk = _gun_araligi_pk >= _alis_tarihi_pk
-        if not _aktif_pk.any():
-            continue
-        _s_aktif = _s.loc[_aktif_pk]
-        if _s_aktif.empty or float(_s_aktif.iloc[0]) <= 0:
-            continue
-        _getiri_pk = (_s_aktif / float(_s_aktif.iloc[0]) - 1) * 100
-        _etiket_sayaci[_tkr] = _etiket_sayaci.get(_tkr, 0) + 1
-        _etiket = _tkr if _etiket_sayaci[_tkr] == 1 else f"{_tkr} #{_etiket_sayaci[_tkr]}"
-        _pozisyon_serileri[_etiket] = _getiri_pk
-
-    if not _pozisyon_serileri:
+        if _tkr:
+            _alislar_pk.setdefault(_tkr, []).append(_ad_pk)
+    if not _alislar_pk:
+        st.info("Pozisyon bazlı karşılaştırma için geçerli alış tarihi bulunamadı.")
+        return
+    _ilk_alis_pk = min(min(v) for v in _alislar_pk.values())
+    _zorla_pk = (_ilk_alis_pk.to_period("M").start_time - pd.Timedelta(days=1)).date()   # onceki ay sonu kapanisi icin
+    _cek_pk = _kiyaslama_ticker_serileri_cek(portfolio, baslangic_zorla=_zorla_pk, ham=True)
+    if not _cek_pk or _cek_pk[0] is None:
+        st.info("Pozisyon bazlı karşılaştırma için fiyat geçmişi alınamadı.")
+        return
+    _ham_pk = {t: s_ for t, s_ in _cek_pk[3].items() if t in _alislar_pk}
+    from db import enag_oranlari_getir as _enag_oranlari_getir_pk
+    try:
+        _enag_oranlari_pk = _enag_oranlari_getir_pk() or {}
+    except Exception:
+        _enag_oranlari_pk = {}
+    _sira_pk = [t for t in _alislar_pk if t in _ham_pk] + ["ENAG Enflasyon"]
+    _aylik_pk = _aylik_degisim_tablosu({}, _ham_pk, {t: {"birim": "TL", "ondalik": 2} for t in _ham_pk},
+                                       _enag_oranlari_pk, _ilk_alis_pk.date(), _cek_pk[1][-1], sira=_sira_pk)
+    if not _aylik_pk.get("oran"):
         st.info("Pozisyon bazlı karşılaştırma için geçerli veri bulunamadı.")
         return
-
-    import plotly.graph_objects as go
-    # v2.0.7.143 (Bahri'nin bulgusu: renkler cok yakindi, asla pastel
-    # kullanilmamali) - eski "Bold + Set2" karisimi Set2'nin PASTEL
-    # tonlari yuzunden sorunluydu, tamamen kaldirildi. Elle secilmis,
-    # renk carkinda maksimum ayrilmis, koyu/doygun (pastel DEGIL) bir
-    # liste - kac pozisyon olursa olsun donguyle kullanilir.
-    _renk_paleti_pk = [
-        "#1d4ed8",  # mavi
-        "#b91c1c",  # kirmizi
-        "#15803d",  # yesil
-        "#b45309",  # amber/turuncu
-        "#7e22ce",  # mor
-        "#0e7490",  # koyu camgobegi
-        "#a21caf",  # macenta
-        "#4d7c0f",  # zeytin/koyu sari-yesil
-        "#be123c",  # gul/koyu kirmizi
-        "#111827",  # neredeyse siyah
-    ]
-    # v2.0.7.172 (Bahri'nin talebi, 20 Ağustos 2026 — "ikinci grafiği de
-    # önceki grafiğe benzer yöntemle daha anlaşılır hale getir"): Ana
-    # Getiri Kıyaslaması'nda (v2.0.7.169) kullanılan AYNI iki teknik
-    # burada da uygulandı: (1) her çizgi renge EK OLARAK kendine özgü
-    # bir DESEN alıyor - pozisyon sayısı SABİT DEĞİL (portföye göre
-    # değişir) olduğu için desen döngüsü renk döngüsünden BAĞIMSIZ
-    # uzunlukta (6 desen x 10 renk = 60 farklı kombinasyon, aynı
-    # kombinasyon 60 pozisyondan önce tekrarlanmaz - gerçekçi bir
-    # portföy için fazlasıyla yeterli). (2) Her çizginin SAĞ UCUNA
-    # doğrudan etiket ekleniyor - hover'a gerek kalmadan hangi çizginin
-    # hangi pozisyon olduğu görülüyor.
+    for _tkr, _tarihler_pk in _alislar_pk.items():       # hover: alis tarihi / alistan onceki aylar
+        if _tkr not in _aylik_pk["metin"]:
+            continue
+        _ilk_t = min(_tarihler_pk)
+        _aylik_pk["metin"][_tkr] = [
+            _m + ("<br>(alıştan önceki ay - varlığın o ayki değişimi)" if _ay.end_time < _ilk_t else
+                  (f"<br>alış: {', '.join(x.strftime('%d.%m.%Y') for x in sorted(_tarihler_pk))}"
+                   if _ay == _ilk_t.to_period("M") else ""))
+            for _ay, _m in zip(_aylik_pk["aylar"], _aylik_pk["metin"][_tkr])]
+    _renk_paleti_pk = ["#1d4ed8", "#15803d", "#b45309", "#7e22ce", "#0e7490", "#a21caf", "#4d7c0f", "#be123c",
+                       "#111827", "#0369a1"]
     _desen_paleti_pk = ["solid", "dash", "dot", "dashdot", "longdash", "longdashdot"]
-    fig2 = go.Figure()
-    for _i, (_etiket, _seri) in enumerate(_pozisyon_serileri.items()):
-        _renk_pk = _renk_paleti_pk[_i % len(_renk_paleti_pk)]
-        fig2.add_trace(go.Scatter(
-            x=_seri.index, y=_seri.values, mode="lines", name=_etiket,
-            line=dict(width=2.75, color=_renk_pk,
-                      dash=_desen_paleti_pk[_i % len(_desen_paleti_pk)]),
-            hovertemplate="<b>" + _etiket + "</b>: %{y:.2f}%<extra></extra>",
-        ))
-        fig2.add_annotation(
-            x=_seri.index[-1], y=float(_seri.iloc[-1]),
-            text=f" {_etiket}", showarrow=False, xanchor="left",
-            font=dict(size=11, color=_renk_pk),
-        )
-    fig2.add_hline(y=0, line_width=1, line_color="rgba(120,120,120,0.4)")
-
-    # v2.0.7.318 (16 Eylül 2026, Bahri'nin talebi): bu grafiğe de ENAG
-    # enflasyon çizgisi eklendi - kalın, düz kırmızı (ana Getiri
-    # Kıyaslaması'yla AYNI görsel dil). Bu fonksiyon KENDİ KENDİNE YETEN
-    # olduğu için (bkz. yukarıdaki docstring) ENAG serisi BURADA AYRICA
-    # hesaplanıyor - ana karşılaştırma fonksiyonuyla veri PAYLAŞILMIYOR.
-    from db import enag_oranlari_getir as _enag_oranlari_getir_pk
-    _enag_oranlari_pk = _enag_oranlari_getir_pk()
-    if _enag_oranlari_pk:
-        _enag_seri_pk, _ = _enflasyon_gunluk_seri(
-            _enag_oranlari_pk, _gun_araligi_pk, _baslangic_pk)
-        fig2.add_trace(go.Scatter(
-            x=_enag_seri_pk.index, y=_enag_seri_pk.values, mode="lines",
-            name="ENAG Enflasyon",
-            line=dict(width=4, color="#dc2626", dash="solid"),
-            hovertemplate="<b>ENAG Enflasyon</b>: %{y:.2f}%<extra></extra>",
-        ))
-        fig2.add_annotation(
-            x=_enag_seri_pk.index[-1], y=float(_enag_seri_pk.iloc[-1]),
-            text=" ENAG Enflasyon", showarrow=False, xanchor="left",
-            font=dict(size=11, color="#dc2626"),
-        )
-
-    fig2.update_layout(
-        template="plotly_white", height=420,
-        # v2.0.7.172: sağ uçtaki etiketlerin sığması için sağ kenar
-        # boşluğu artırıldı (10 -> 90) - Ana Getiri Kıyaslaması'yla tutarlı.
-        margin=dict(l=10, r=90, t=10, b=10),
-        # v2.0.7.143 (Bahri'nin talebi): imleci bir CIZGININ uzerine
-        # goturunce SADECE o serinin adi/degeri gorunsun.
-        hovermode="closest",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-        yaxis=dict(title="Kümülatif Getiri", ticksuffix="%",
-                   gridcolor="rgba(120,120,120,0.15)", zeroline=False),
-        xaxis=dict(gridcolor="rgba(120,120,120,0.08)"),
-        plot_bgcolor="white", paper_bgcolor="white",
-        font=dict(size=13),
-    )
-    st.plotly_chart(fig2, use_container_width=True)
+    _renk_pk = {t: _renk_paleti_pk[i_ % len(_renk_paleti_pk)] for i_, t in enumerate(_sira_pk[:-1])}
+    _renk_pk["ENAG Enflasyon"] = "#dc2626"
+    _desen_pk = {t: _desen_paleti_pk[i_ % len(_desen_paleti_pk)] for i_, t in enumerate(_sira_pk[:-1])}
+    _desen_pk["ENAG Enflasyon"] = "solid"
+    st.caption(
+        "Portföyünüzdeki her varlığın ay ay değişim oranı ve ENAG aylık enflasyonu. Örneğin bir varlığın Haziran "
+        "noktası, 1 Haziran'da alsaydınız Haziran sonunda yüzde kaç değişeceğini gösterir.")
+    _kiyas_aylik_ciz(_aylik_pk, _renk_pk, _desen_pk, aciklama=(
+        "Her nokta o ayın değişim oranıdır (ay sonu kapanışı / bir önceki ay sonu kapanışı; noktanın üzerine gelince "
+        "iki kapanış ve alış tarihi görünür). Grafik, en eski alışınızın ayından başlar; bir varlığın alış ayından "
+        "önceki aylar da o varlığın o ayki değişimidir. ENAG: açıklanan aylık E-TÜFE."))
 
 
 if page=="Ana Sayfa":

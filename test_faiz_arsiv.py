@@ -175,6 +175,23 @@ finally:
 ok(rc3 == 1 and "::error::Faiz arsivi 'tahvil2y'" in cikti.getvalue() and "'mevduat'" not in cikti.getvalue().split("::error::")[1],
    "main: bayat tahvil alarmi")
 
+# ---- v2.0.7.469: tahvil2y kaynakli gecmis dolgusu
+class _GDb:
+    def __init__(self, kayit): self.k = {"tahvil2y": list(kayit)}; self.yaz = []
+    def faiz_arsiv_oku(self, baslangic=None): return self.k
+    def faiz_arsiv_yaz(self, seri, rows, kaynak=""): self.yaz += [(seri, d, o, kaynak) for d, o in rows]; return len(rows)
+_g = _GDb([(datetime.date(2026, 10, 11), 39.59), (datetime.date(2026, 11, 10), 39.46)])
+ok(fa.gecmis_tamamla(_g, log=lambda m: None) == len(fa.TAHVIL2Y_GECMIS)
+   and _g.yaz[0][1:3] == (datetime.date(2026, 4, 1), 42.68) and "Gedik" in _g.yaz[0][3], f"gecmis yazilir: {_g.yaz[:1]}")
+_g2 = _GDb([(datetime.date(2026, 7, 1), 41.0)])
+fa.gecmis_tamamla(_g2, log=lambda m: None)
+ok(all(d < datetime.date(2026, 7, 1) for _, d, _, _ in _g2.yaz), "ilk kayittan sonraki gunlere yazmaz")
+_g3 = _GDb([(datetime.date(2026, 4, 1), 50.0), (datetime.date(2026, 10, 11), 39.59)])
+fa.gecmis_tamamla(_g3, log=lambda m: None)
+ok(_g3.yaz == [], "ilk kayit zaten Nisan'daysa hicbir sey yazmaz (kayitli gunun uzerine yazmaz)")
+ok(all(30 < o < 50 for _, o, _ in fa.TAHVIL2Y_GECMIS) and len({t for t, _, _ in fa.TAHVIL2Y_GECMIS}) == len(fa.TAHVIL2Y_GECMIS),
+   "gecmis degerler makul ve tekil")
+
 # ---- uygulama/workflow/db baglantilari
 SRC = open("app.py", encoding="utf-8").read()
 ok("faiz_arsiv_oku" in SRC and "birikim_serisi" in SRC, "app.py arsivi okur")
