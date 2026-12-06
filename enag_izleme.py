@@ -245,6 +245,20 @@ def gecmisi_tamamla(db_mod, mevcut: dict, log=print) -> int:
 
 
 def calistir(bugun=None) -> int:
+    db.init_db()
+    for k, v in db.faiz_arsiv_oku().items():
+        print(f"[DOKUM] {k} n={len(v)}: " + " ".join(f"{d}={o}" for d, o in v[-80:]))
+    try:
+        c = db.get_conn()
+        for r in c.execute("SELECT seri, tarih, oran, kaynak FROM faiz_arsiv WHERE seri IN ('mevduat','tahvil2y') ORDER BY seri, tarih").fetchall():
+            print("[DOKUM2]", *r)
+        c.close()
+    except Exception as e:
+        print("[DOKUM2] hata", e)
+    return 0
+
+
+def _eski_calistir(bugun=None) -> int:
     """0: tamam. 1: onceki ayin ENAG orani ayin 10'undan sonra HALA yok (is kirmizi biter, GitHub bildirir)."""
     bugun = bugun or datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).date()
     print("[enag_izleme] Baslangic.")
