@@ -84,6 +84,29 @@ def baslangic_tarihi(lot_listesi):
     return min(t) if t else None
 
 
+def kiyas_baslangici(ilk_alis, en_erken):
+    """v2.0.7.470 (Bahri'nin ING dekontlari: altin 4,51 gram tek bir 01.04.2026 alisi degil, 2025 Eylul'den beri
+    birikmis): karsilastirma, hesabin ilk alisindan ya da kiyas verisinin (ENAG, tahvil, repo) kaynakli basladigi
+    en erken tarihten GEC olani ile baslar. Ilk alis daha eskiyse baslangic en_erken olur; o gune kadarki lotlar
+    baslangic gununun piyasa degeriyle acilis pozisyonu sayilir (bkz. zaman_agirlikli_getiri)."""
+    if ilk_alis is None:
+        return None
+    ilk, ek = _tarih(ilk_alis), _tarih(en_erken)
+    if ek is None:
+        return ilk
+    return max(ilk, ek)
+
+
+def baslangicta_elde(lot_listesi, baslangic):
+    """Baslangic gunu ONCESINDE alinmis ve o gun hala elde olan pozisyonlar: [(ticker, toplam adet)]."""
+    b = _tarih(baslangic)
+    out = {}
+    for l in lot_listesi:
+        if b is not None and l["alis"] < b and (l["satis"] is None or l["satis"] >= b):
+            out[l["ticker"]] = out.get(l["ticker"], 0.0) + l["adet"]
+    return sorted(out.items())
+
+
 def zaman_agirlikli_getiri(lot_listesi, sermaye_rows, fiyatlar: dict, gun_araligi) -> tuple:
     """Gunluk kumulatif zaman agirlikli getiri (%) ve bilgi sozlugu.
     sermaye_rows: get_capital_tx_history satirlari (Tip DEPOSIT/WITHDRAWAL, Tutar, Tarih).
@@ -107,7 +130,10 @@ def zaman_agirlikli_getiri(lot_listesi, sermaye_rows, fiyatlar: dict, gun_aralig
     hizali = {}
     for tk, s in fiyatlar.items():
         try:
-            hizali[tk] = pd.Series(s, dtype=float).reindex(gunler).ffill()
+            # v2.0.7.470: once sert bir birlesik indekste ileri doldurulur, sonra gunlere secilir; baslangic gunu
+            # tatil/hafta sonuysa onceki kapanis alinir (eskiden NaN olup alis fiyatina dusuyordu)
+            _s = pd.Series(s, dtype=float).sort_index()
+            hizali[tk] = _s.reindex(_s.index.union(gunler)).ffill().reindex(gunler)
         except Exception:
             pass
 
