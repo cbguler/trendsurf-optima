@@ -703,6 +703,17 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   bfill yalnız son çare). BIST 100 `start = ilk alış − 10 gün`. Eskiden
   ilk alış tatildeyse ya da periyot kısa kalınca baz SONRAKİ kapanışa
   kayıyordu (29 Ekim: BIST 100 +%1,20 göründü, gerçek −%2,48).
+- **v2.0.7.470 — Karşılaştırma başlangıcı + altın dekont düzeltmesi:**
+  `app.KIYAS_EN_ERKEN_TARIH` (2026-04-01, kaynaklı kıyas verisinin başı;
+  yeni kaynaklı veri eklenirse önce geri çekilir). `hesap_getirisi.kiyas_baslangici`
+  = max(ilk alış, en erken tarih); `baslangicta_elde` açılış pozisyonlarını
+  listeler (grafik notu). Fiyat hizalaması birleşik indekste ffill (hafta
+  sonu başlangıcında önceki kapanış). `altin_dekont_duzeltme.py`: ING
+  dekontlarından ilk giren ilk çıkar ile 10 satış satırı, tek seferlik,
+  idempotent, varsayılan kuru çalışma, yedek JSON (Actions artifact
+  `portfolio-sales-yedek`); portfolio_sales id 4 ve 5 silindi, notu
+  `DEKONT-V470` ile başlayan 10 satır eklendi. Geri almak için yedekten
+  bu satırlar silinip eski ikisi yeniden eklenir.
 - **v2.0.7.469 — Pozisyon aylık + tahvil geçmişi:** `_render_pozisyon_karsilastirma`
   ana grafikle aynı `_aylik_degisim_tablosu(..., sira=[ticker..., "ENAG Enflasyon"])`
   ve `_kiyas_aylik_ciz(..., aciklama=...)` kullanır; fiyatlar
