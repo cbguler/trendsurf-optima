@@ -661,15 +661,28 @@ Tüm İşlem Geçmişi tablosunda bir kayıt seçtiğinizde:
 
 ## 4.5 Getiri Kıyaslaması ve ENAG Enflasyonu
 
-**Tek grafik, üzerine gelince kendi değer (v2.0.7.467):** Bütün araçlar
-tek grafikte, başlangıç gününe göre yüzde değişim olarak çizilir. Bir
-çizginin üzerine gelince o günün yüzde değişimiyle birlikte aracın o
-günkü kendi değeri de görünür: BIST 100 puan, Altın TL/gram, Dolar/TL,
-faizler yıllık %, Portföyünüz hesap değeri (TL). Örneğin başlangıç
-gününde BIST 100'ün üzerine gelince "%0,00 - 12.938 puan" yazar. Faiz
-arşivinde kaydı olmayan günlerde "oran ölçülmedi (ilk kayıtlı oran
-varsayıldı)" yazar. Oran arşivi notunda bir serinin son kaydı 3 günden
-eskiyse "SON KAYIT GG.AA.YYYY" diye belirtilir.
+**Aylık değişim grafiği (v2.0.7.468):** Getiri Kıyaslaması tek bir
+grafikte, her aracın **her ayki değişim oranını** gösterir. Yatay eksende
+aylar (Nisan 2026'dan bugüne), dikey eksende o ayın yüzde değişimi vardır;
+her araç bir çizgidir. Grafiğin altında aynı rakamlar ay ay tablo olarak
+yer alır. İlk nokta ilk ayın kendi değişimidir; örneğin ENAG için Nisan
+2026 noktası %5,07'dir.
+
+- BIST 100, Altın, Dolar/TL: ay sonu kapanışının bir önceki ay sonu
+  kapanışına göre değişimi. Noktanın üzerine gelince iki kapanış tarihi
+  ve değeri görünür (örneğin "31.03.2026: ... -> 30.04.2026: ... puan").
+- ENAG: açıklanan aylık E-TÜFE oranı. Henüz açıklanmamış ay boş kalır.
+- Portföyünüz: hesabın o aydaki zaman ağırlıklı getirisi (para yatırma ve
+  çekme getiri sayılmaz). İlk ay ilk alış gününden itibaren hesaplanır.
+- Vadeli Mevduat, Devlet Tahvili, Repo: o ayın günlerine düşen faiz
+  getirisi (yıllık oran × gün/365). Faiz arşivinin ilk kaydından önceki
+  aylar tabloda "(varsayım)" diye işaretlenir; o aylarda oran ölçülmedi,
+  ilk kayıtlı oran kullanıldı.
+- İçinde bulunulan ay, bugüne kadarki değişimdir ("Ara 2026 (6 güne
+  kadar)" gibi).
+
+Grafiğin altındaki "Başlangıçtan bugüne toplam değişim" satırı ve
+Enflasyona Karşı Performans bölümü ise tüm dönemin toplamını verir.
 
 **"Portföyünüz" çizgisi (v2.0.7.462):** hesabınızın **zaman ağırlıklı
 getirisidir**. Grafik, hesabın ilk alışından (kapanan işlemler dahil)
@@ -718,9 +731,6 @@ en az iki bağımsız haber kaynağı vermeden kaydedilmez, tahmin yazılmaz.
   Eylül %2,10, Ekim %2,68, Kasım %1,74. Nisan-Temmuz oranları birden çok
   haber kaynağıyla doğrulanıp bir kez kaydedildi. Daha önceki aylar sıfır
   sayılmaz, çizgi o döneme hiç çizilmez.
-- Grafikte bütün çizgiler başlangıç gününde %0'dır: her çizgi "o günden
-  bu yana yüzde kaç değişti"yi gösterir. Araçların o günkü kendi
-  değerleri çizginin üzerine gelince görünür.
 - Portföyünüzün ilk alışı 1 Nisan 2026'dan eskiyse "Enflasyona Karşı
   Performans" satırı "X puan üstünde/altında" demez; iki getiri aynı
   dönemi kapsamadığı için ENAG'ın 1 Nisan'dan bugüne değerini ve

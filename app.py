@@ -5959,6 +5959,7 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
                                 "not": "hesap değeri: nakit + varlıkların o günkü piyasa değeri; para yatırma/çekme "
                                        "değeri değiştirir"}}
     _sonuc["__seviye"] = _seviye
+    _ham_kapanis = {}            # v2.0.7.468: {ad: ham kapanis serisi} (aylik degisim, baslangic ayindan onceki ay sonu dahil)
 
     # 2) BIST 100 endeksi (yfinance, TSO evreninde olmayan tek dış varlık)
     # v2.0.7.169 (Bahri'nin bulgusu, 20 Ağustos 2026 — "BIST100'ün
@@ -5993,6 +5994,7 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
                               progress=False)
             _bs = _benchmark_close_series(_bb)
             if _bs is not None and len(_bs) > 1:
+                _ham_kapanis["BIST 100"] = _bs          # v2.0.7.468: aylik degisim icin baz oncesi kapanislar dahil
                 _bs = _seri_hazirla(_bs)
                 if float(_bs.iloc[0]) > 0:
                     _sonuc["BIST 100"] = (_bs / float(_bs.iloc[0]) - 1) * 100
@@ -6019,6 +6021,7 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
         except Exception:
             _h = None
         if _h is not None and not _h.empty and "Close" in _h.columns:
+            _ham_kapanis[_ad] = _h["Close"]          # v2.0.7.468
             _s = _seri_hazirla(_h["Close"])
             if float(_s.iloc[0]) > 0:
                 _sonuc[_ad] = (_s / float(_s.iloc[0]) - 1) * 100
@@ -6091,6 +6094,14 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
     else:
         st.session_state["_enag_eksik_aylar_uyarisi"] = None
 
+    # v2.0.7.468: her aracin AYLIK degisim orani (Bahri: "her birinin aylik artis azalis (degisim) oranlarini
+    # istiyorum, ENAG icin Nisan ayi enflasyonu degeri baslangic degeri olmali")
+    try:
+        _sonuc["__aylik"] = _aylik_degisim_tablosu(_sonuc, _ham_kapanis, _seviye, _enag_oranlari or {},
+                                                   _baslangic, _gun_araligi[-1])
+    except Exception as _e_ay:
+        import sys as _sys_ay
+        print(f"[kiyas] aylik degisim hesaplanamadi: {_e_ay}", file=_sys_ay.stderr)
     return _sonuc
 
 
@@ -6375,13 +6386,20 @@ def _render_karsilastirma(_cur_user, portfolio):
         plot_bgcolor="white", paper_bgcolor="white",
         font=dict(size=13), separators=",.",
     )
-    st.plotly_chart(fig, use_container_width=True)
+    # v2.0.7.468 (Bahri, 6 Aralik: "her birinin aylik artis azalis (degisim) oranlarini istiyorum, ENAG icin Nisan ayi
+    # enflasyonu degeri baslangic degeri olmali"): ana grafik artik AYLIK DEGISIM; kumulatif grafik yalniz aylik
+    # tablo hesaplanamazsa yedek olarak cizilir.
+    _aylik = _seriler_ham.get("__aylik")
+    if _aylik and _aylik.get("oran"):
+        _kiyas_aylik_ciz(_aylik, _renkler, _desenler)
+    else:
+        st.plotly_chart(fig, use_container_width=True)
 
     _ozet = " · ".join(
         f"{_ad}: {fmt_tr_isaretli(float(_seri.iloc[-1]), 2, yuzde=True)}"
         for _ad, _seri in _seriler.items()
     )
-    st.caption(f"Bugün itibarıyla — {_ozet}")
+    st.caption(f"Başlangıçtan bugüne toplam değişim — {_ozet}")
     st.caption(
         "Vadeli Mevduat: hesapkurdu.com'daki bankaların 32 gün vadeli tekliflerinden EN YÜKSEK oran. "
         "Devlet Tahvili: Türkiye 2 yıllık gösterge tahvil faizi (doviz.com). Repo: TCMB EVDS BIST gecelik repo "
@@ -6435,6 +6453,147 @@ def _render_karsilastirma(_cur_user, portfolio):
                 "0% olarak sayıyor (gerçekte olduğundan düşük çıkabilir): "
                 + ", ".join(st.session_state["_enag_eksik_aylar_uyarisi"])
             )
+
+
+def _kiyas_aylik_ciz(aylik: dict, renkler: dict, desenler: dict):
+    """v2.0.7.468: tek grafik - x: aylar, y: o ayin degisim orani (%), her arac bir cizgi; altinda ay ay tablo."""
+    import plotly.graph_objects as go
+    aylar = aylik["aylar"]
+    son_kismi = aylik.get("son_kismi")
+    son_gun = pd.Timestamp(aylik.get("son_gun")) if aylik.get("son_gun") is not None else None
+    etiket = []
+    for j, ay in enumerate(aylar):
+        e = f"{_TR_AY_KISA[ay.month - 1]} {ay.year}"
+        if son_kismi and j == len(aylar) - 1 and son_gun is not None:
+            e += f" ({son_gun.day} güne kadar)"
+        etiket.append(e)
+    fig = go.Figure()
+    for ad, o in aylik["oran"].items():
+        y = [None if v is None else (round(v, 2) if abs(v) >= 0.005 else 0.0) for v in o]   # "-0,00" yazilmaz
+        if all(v is None for v in y):
+            continue
+        metin = [f"{_TR_AY_UZUN[ay.month - 1]} {ay.year}: "
+                 + ("-" if v is None else fmt_tr_isaretli(v, 2, yuzde=True)) + "<br>" + t
+                 for ay, v, t in zip(aylar, y, aylik["metin"][ad])]
+        fig.add_trace(go.Scatter(
+            x=etiket, y=y, mode="lines+markers", name=ad, connectgaps=False,
+            line=dict(width=4 if ad in ("Portföyünüz", "ENAG Enflasyon") else 2.5, color=renkler.get(ad, "#374151"),
+                      dash=desenler.get(ad, "solid")),
+            marker=dict(size=8 if ad in ("Portföyünüz", "ENAG Enflasyon") else 6),
+            text=metin, hovertemplate="<b>" + ad + "</b><br>%{text}<extra></extra>"))
+    fig.add_hline(y=0, line_width=1, line_color="rgba(120,120,120,0.5)")
+    fig.update_layout(template="plotly_white", height=460, margin=dict(l=10, r=10, t=10, b=10), hovermode="closest",
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+                      yaxis=dict(title="Aylık değişim", ticksuffix="%", gridcolor="rgba(120,120,120,0.15)",
+                                 zeroline=False),
+                      xaxis=dict(type="category", gridcolor="rgba(120,120,120,0.08)"),
+                      plot_bgcolor="white", paper_bgcolor="white", font=dict(size=13), separators=",.")
+    st.plotly_chart(fig, use_container_width=True)
+    _vs = aylik.get("varsayim", {})
+    tablo = pd.DataFrame({ad: [("" if v is None else fmt_tr_isaretli(v if abs(v) >= 0.005 else 0.0, 2, yuzde=True)
+                                + (" (varsayım)" if _vs.get(ad, [False] * len(o))[k] else ""))
+                               for k, v in enumerate(o)]
+                          for ad, o in aylik["oran"].items()}, index=etiket)
+    tablo.index.name = "Ay"
+    st.dataframe(tablo, use_container_width=True)
+    st.caption(
+        "Her nokta o ayın değişim oranıdır (ay sonu / bir önceki ay sonu). BIST 100, Altın ve Dolar/TL: ay sonu "
+        "kapanışlarından (noktanın üzerine gelince iki kapanış ve değerleri görünür). ENAG: açıklanan aylık E-TÜFE. "
+        "Portföyünüz: hesabın o aydaki zaman ağırlıklı getirisi (para yatırma/çekme getiri sayılmaz; ilk ay ilk alış "
+        "gününden itibaren). Vadeli Mevduat, Devlet Tahvili, Repo: o ayın günlerine düşen faiz getirisi (yıllık oran "
+        "× gün/365)." + (" Son ay ay içidir (bugüne kadar)." if son_kismi else "")
+        + (" '(varsayım)': faiz arşivinin ilk kaydından önceki aylar; oran ölçülmedi, ilk kayıtlı oran kullanıldı."
+           if any(any(x) for x in _vs.values()) else ""))
+
+
+_TR_AY_KISA = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
+_TR_AY_UZUN = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım",
+               "Aralık"]
+_AYLIK_SIRA = ("Portföyünüz", "BIST 100", "Altın", "Dolar/TL", "ENAG Enflasyon", "Vadeli Mevduat", "Devlet Tahvili",
+               "Repo")
+
+
+def _aylik_degisim_tablosu(yuzde: dict, ham_kapanis: dict, seviye: dict, enag_aylik: dict, baslangic, son_gun) -> dict:
+    """v2.0.7.468: her arac icin ay ay degisim orani (%).
+    - BIST 100 / Altin / Dolar: ay sonu kapanisi / onceki ay sonu kapanisi - 1 (baslangic ayi icin onceki ayin son
+      kapanisi ham veriden; ENAG ile ayni tam ay tanimi).
+    - ENAG: kayitli aylik E-TUFE orani (hesap yok).
+    - Portfoyunuz: zaman agirlikli getirinin o aydaki kismi; Mevduat/Tahvil/Repo: o ayin gunlerine dusen faiz getirisi
+      (kumulatif serilerden; ilk ay baslangic gununden itibaren).
+    Son ay (bugun ay sonu degilse) ay ici: bugune kadar.
+    Doner {"aylar": [Period], "oran": {ad: [float|None]}, "metin": {ad: [str]}, "son_kismi": bool}."""
+    bas = pd.Timestamp(baslangic)
+    son = pd.Timestamp(son_gun)
+    aylar = list(pd.period_range(bas.to_period("M"), son.to_period("M"), freq="M"))
+    oran, metin, varsayim = {}, {}, {}
+
+    def _tr(d):
+        return pd.Timestamp(d).strftime("%d.%m.%Y")
+
+    for ad in _AYLIK_SIRA:
+        o, m = [], []
+        if ad == "ENAG Enflasyon":
+            if not enag_aylik:
+                continue
+            for ay in aylar:
+                v = enag_aylik.get(f"{ay.year:04d}-{ay.month:02d}")
+                o.append(None if v is None else float(v))
+                m.append("ENAG aylık E-TÜFE" if v is not None else "henüz açıklanmadı")
+        elif ad in ham_kapanis:
+            c = pd.Series(ham_kapanis[ad], dtype=float).dropna()
+            i = pd.to_datetime(c.index)
+            if getattr(i, "tz", None) is not None:
+                i = i.tz_localize(None)
+            c.index = i.normalize()
+            c = c[~c.index.duplicated(keep="last")].sort_index()
+            c = c[(c > 0) & (c.index <= son)]
+            if c.empty:
+                continue
+            per = c.index.to_period("M")
+            kap = c.groupby(per).last()
+            tar = pd.Series(c.index, index=c.index).groupby(per).last()
+            sv = seviye.get(ad, {})
+            d, b = sv.get("ondalik", 2), sv.get("birim", "")
+            for ay in aylar:
+                onceki = c[c.index <= (ay - 1).end_time]      # onceki ay sonuna kadarki SON kapanis (bos ay atlanir)
+                if ay in kap.index and not onceki.empty:
+                    b0, t0 = float(onceki.iloc[-1]), onceki.index[-1]
+                    o.append((float(kap[ay]) / b0 - 1.0) * 100.0)
+                    m.append(f"{_tr(t0)}: {fmt_tr(b0, d)} -> {_tr(tar[ay])}: {fmt_tr(float(kap[ay]), d)} {b}")
+                else:
+                    o.append(None)
+                    m.append("veri yok")
+        elif ad in yuzde:
+            c = pd.Series(yuzde[ad], dtype=float)
+            v = (1.0 + c / 100.0).dropna()
+            if v.empty:
+                continue
+            _sv = (seviye.get(ad) or {}).get("seri")
+            _ilk_olc = _sv.first_valid_index() if (_sv is not None and ad != "Portföyünüz") else None
+            if _ilk_olc is not None:     # faiz arsivinin ilk kaydindan once ay: oran OLCULMEDI (ilk oran varsayildi)
+                varsayim[ad] = [ay.start_time.normalize() < pd.Timestamp(_ilk_olc).normalize() for ay in aylar]
+            me = v.groupby(v.index.to_period("M")).last()
+            for ay in aylar:
+                if ay not in me.index:
+                    o.append(None)
+                    m.append("veri yok")
+                    continue
+                onc = float(me[ay - 1]) if (ay - 1) in me.index else 1.0
+                if ad == "Portföyünüz":       # zaman agirlikli getiri bilesik -> oran
+                    o.append((float(me[ay]) / onc - 1.0) * 100.0)
+                    m.append("hesabın zaman ağırlıklı aylık getirisi")
+                else:                         # faiz birikimi basit toplam (oran x gun/365) -> fark; sabit oran = sabit aylik
+                    o.append((float(me[ay]) - onc) * 100.0)
+                    _vs = varsayim.get(ad, [False] * len(aylar))[len(o) - 1]
+                    m.append("o ayın günlerine düşen faiz getirisi"
+                             + (f" - VARSAYIM: oran {pd.Timestamp(_ilk_olc).strftime('%d.%m.%Y')} öncesi ölçülmedi, "
+                                "ilk kayıtlı oran kullanıldı" if _vs else ""))
+        else:
+            continue
+        oran[ad], metin[ad] = o, m
+    son_kismi = son.normalize() != (son.to_period("M").end_time.normalize())
+    return {"aylar": aylar, "oran": oran, "metin": metin, "varsayim": varsayim, "son_kismi": bool(son_kismi),
+            "son_gun": son}
 
 
 def _kiyas_hover_metni(seri_yuzde, seviye):
