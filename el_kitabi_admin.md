@@ -653,7 +653,7 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
 - **v2.0.7.448 — Sinyal Trend-Risk'ten:** `scoring.get_signal(score, rsi,
   trend, ma20_oran, trend_uygun)` → SAT (`sat_mi`) / AL
   (`trend_risk_uygun_mu`: `SMA60_Alti` False, `Ret3M` > 0, kriptoda
-  `TR_HARIC_KRIPTO` hariç) / TUT İZLE. Satırdan:
+  `TR_HARIC_KRIPTO` hariç) / TUT. Satırdan:
   `uyari_katmani.satir_trend_uygun`. Optima skoru etiketi belirlemez;
   GÜÇLÜ AL / KADEMELİ AL kaldırıldı (`_AL_ETIKETLERI` geriye uyum için
   ikisini de tanır). Uygunluk kuralı tek yerde (scoring); bütçe
@@ -794,7 +794,7 @@ Tam kayıt ve gerekçeler PROJE_NOTLARI.md'de; aşağıdaki maddeler özettir.
   `portfoy_optimizasyon._trend_risk_havuzu` (ön süzgeç + SAT süzgeci +
   uygunluk + puan) Ana Sayfa ile kategori sayfalarının ortak fonksiyonu;
   kategori sayfası `trend_risk_puanlari(df_uni, kategori)` ile
-  {Ticker: puan} alır. Sıra: fiyatlı önce; AL, TUT İZLE, SAT, diğer
+  {Ticker: puan} alır. Sıra: fiyatlı önce; AL, TUT, SAT, diğer
   etiketler; grup içinde puan azalan, puansız olanlar Optima Skoru'na
   göre. Tabloya "Trend-Risk Puanı" ve "3A Getiri %" eklendi. Ana Sayfa'da
   artan bakiye açıklaması Trend-Risk'te gerçek kuralı söylüyor (tablo

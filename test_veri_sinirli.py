@@ -31,9 +31,9 @@ def test_esik_ve_bayrak():
 
 def test_sinyal_siniri():
     for lbl in ("GÜÇLÜ AL", "KADEMELİ AL"):
-        ok(S.sinyal_sinirla(lbl, "x", True) == ("TUT İZLE", "sig-t"), f"{lbl} sinirli -> TUT IZLE")
+        ok(S.sinyal_sinirla(lbl, "x", True) == ("TUT", "sig-t"), f"{lbl} sinirli -> TUT IZLE")
         ok(S.sinyal_sinirla(lbl, "x", False) == (lbl, "x"), f"{lbl} sinirsiz -> degismez")
-    for lbl in ("TUT İZLE", "SAT"):   # v2.0.7.444: tek SAT
+    for lbl in ("TUT", "SAT"):   # v2.0.7.444: tek SAT
         ok(S.sinyal_sinirla(lbl, "c", True) == (lbl, "c"), f"{lbl} sinirli olsa da degismez (AL degil)")
 
 

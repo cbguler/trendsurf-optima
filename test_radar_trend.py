@@ -47,7 +47,7 @@ ok(uk.tablo_trendi(pd.Series({"Trend": "BILINMEZ"}), 3.0) == "YUKSELIS", "gecers
 eski = get_signal(16.0, 64.8, "DUSUS")[0]
 yeni = get_signal(16.0, 64.8, uk.tablo_trendi(satir, -6.47))[0]
 # v2.0.7.444: tek SAT sinyali - dusuk skor + DUSUS artik NET SAT degil TUT IZLE; SAT yalniz fiyat/MA20 < 0,98
-ok(eski == "TUT İZLE" and yeni == "TUT İZLE", f"BALAT: tablo {eski} / detay {yeni} (ayni)")
+ok(eski == "TUT" and yeni == "TUT", f"BALAT: tablo {eski} / detay {yeni} (ayni)")
 
 # --- _trend_yaz: sahte baglanti ---
 class Conn:

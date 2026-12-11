@@ -173,7 +173,7 @@ Trend-Risk Puanı, Sinyal, 3A Getiri %, 1A Getiri %, Son Fiyat, RSI.
 | Ticker           | Varlığın işlem sembolü                                                                  |
 | Optima Skoru     | 0-100 arası bileşik puan (bilgi amaçlı; Trend-Risk'te seçimi belirlemez)                |
 | Trend-Risk Puanı | Kategori içinde risk başına 3 aylık getiri sırası (en iyi 100); yalnız Trend-Risk'te     |
-| Sinyal           | AL / TUT İZLE / SAT (Trend-Risk kuralı, bkz. aşağıdaki tablo); sütunda ortalı           |
+| Sinyal           | AL / TUT / SAT (Trend-Risk kuralı, bkz. aşağıdaki tablo); sütunda ortalı           |
 | 3A Getiri %      | Son 3 aylık fiyat getirisi                                                              |
 | 1A Getiri %      | Son 1 aylık fiyat getirisi                                                              |
 | Emir Fiyatı      | Güncel piyasa fiyatı — limit emir girerken referans alın                                |
@@ -210,7 +210,7 @@ gösterilmiştir:
 <tr>
 <td style="padding:8px;">3</td>
 <td style="padding:8px;">Diğer bütün durumlar (göstergeler hesaplanamıyorsa da)</td>
-<td style="padding:8px;"><strong style="color:#b8860b;">TUT İZLE</strong></td>
+<td style="padding:8px;"><strong style="color:#b8860b;">TUT</strong></td>
 </tr>
 </tbody>
 </table>
@@ -220,7 +220,7 @@ etiket görünür. SPK kararıyla kapatılan bir fon yeniden işleme açıldığ
 (açılışa portföy şirketi karar verir), sistem bunu TEFAS'taki pay ve
 yatırımcı sayısı hareketinden fark eder ve yöneticinin onayından sonra
 "İŞLEME KAPALI" etiketi kalkar (v2.0.7.450). Geçmiş verisi kısa (1 yıldan genç) varlıklarda AL yerine
-TUT İZLE gösterilir. Optima Skoru tablolarda bilgi olarak gösterilmeye
+TUT gösterilir. Optima Skoru tablolarda bilgi olarak gösterilmeye
 devam eder; sinyali belirlemez. Eski GÜÇLÜ AL, KADEMELİ AL, KADEMELİ SAT
 ve NET SAT etiketleri kaldırılmıştır.
 
@@ -368,7 +368,7 @@ unutmayın. Yatırım tavsiyesi değildir.</p></td>
 **Görevi (5 Aralık 2026):** Optima Skoru bir varlığın **genel durumunu ve
 uyarılarını** tek sayıda özetler: aşırı ısınmış mı, son ayı nasıl geçti,
 ne kadar oynak, (hissede) ucuz mu, hakkında tedbir ya da KAP uyarısı var
-mı, geçmişi yeterince uzun mu. **Alım seçimini ve AL / SAT / TUT İZLE
+mı, geçmişi yeterince uzun mu. **Alım seçimini ve AL / SAT / TUT
 sinyalini belirlemez**; onları Trend-Risk kuralı belirler (bkz. 3.2 ve
 3.3). İki puan farklı sorulara cevap verir: Optima "varlık şu an ne
 durumda?", Trend-Risk "alınabilecekler arasında hangisi önde?". Bu
@@ -970,7 +970,7 @@ v2.0.7.451'den beri bütün kategori sayfaları Ana Sayfa ile aynı kuralla,
 1. Önce AL sinyalindeki varlıklar, Trend-Risk Puanı en yüksekten
    başlayarak. Bu yüzden listenin ilk satırları, Ana Sayfa'nın o
    kategoriden seçtikleriyle aynı sıradadır.
-2. Sonra TUT İZLE, sonra SAT, sonra tedbir/KAP etiketli varlıklar. Bunların
+2. Sonra TUT, sonra SAT, sonra tedbir/KAP etiketli varlıklar. Bunların
    Trend-Risk Puanı yoktur; kendi içlerinde Optima Skoru'na göre
    sıralanırlar.
 3. En altta fiyatı olmayan varlıklar.

@@ -23,15 +23,15 @@ ok(S.sat_mi(0) is False and S.sat_mi(-1) is False, "sifir/negatif oran gecersiz"
 ok(S.get_signal(90, 50, "YUKSELIS", 0.97) == ("SAT", "sig-n"), "yuksek skor olsa da SAT once gelir")
 # v2.0.7.448: AL = Trend-Risk uygunlugu (trend_uygun), skor etiketi belirlemez
 ok(S.get_signal(90, 50, "YUKSELIS", 1.01, True) == ("AL", "sig-g"), "oran normal + uygun: AL")
-ok(S.get_signal(90, 50, "YUKSELIS", 1.01, False) == ("TUT İZLE", "sig-t"), "oran normal + uygun degil: skor 90 olsa da TUT IZLE")
+ok(S.get_signal(90, 50, "YUKSELIS", 1.01, False) == ("TUT", "sig-t"), "oran normal + uygun degil: skor 90 olsa da TUT IZLE")
 ok(S.get_signal(10, 50, "DUSUS", None, True) == ("AL", "sig-g"), "oran yok + uygun: skor 10 olsa da AL")
 ok(S.get_signal(90, 50, "YUKSELIS", 0.97, True)[0] == "SAT", "uygun olsa da oran < 0,98 -> SAT once gelir")
-ok(S.get_signal(45, 75, "DUSUS", 1.0)[0] == "TUT İZLE", "eski KADEMELI SAT durumu -> TUT IZLE")
-ok(S.get_signal(10, 50, "DUSUS", 1.0)[0] == "TUT İZLE", "eski NET SAT durumu (oran normal) -> TUT IZLE")
+ok(S.get_signal(45, 75, "DUSUS", 1.0)[0] == "TUT", "eski KADEMELI SAT durumu -> TUT IZLE")
+ok(S.get_signal(10, 50, "DUSUS", 1.0)[0] == "TUT", "eski NET SAT durumu (oran normal) -> TUT IZLE")
 ok(S.get_signal(10, 50, "DUSUS", 0.90)[0] == "SAT", "dusuk skor + oran < 0,98 -> SAT")
 etiketler = {S.get_signal(s, r, t, o, u)[0] for s in (0, 30, 45, 65, 85) for r in (20, 50, 80)
              for t in ("YUKSELIS", "DUSUS") for o in (None, 0.9, 1.0) for u in (None, False, True)}
-ok(etiketler == {"AL", "TUT İZLE", "SAT"}, f"yalniz uc etiket uretilir: {sorted(etiketler)}")
+ok(etiketler == {"AL", "TUT", "SAT"}, f"yalniz uc etiket uretilir: {sorted(etiketler)}")
 ok(S.trend_risk_uygun_mu(False, 5.0, "BIST", "THYAO") and not S.trend_risk_uygun_mu(True, 5.0)
    and not S.trend_risk_uygun_mu(False, -1.0) and not S.trend_risk_uygun_mu(None, 5.0)
    and not S.trend_risk_uygun_mu(False, 5.0, "KRIPTO", "usdt") and S.trend_risk_uygun_mu("False", "5,0".replace(",", ".")),

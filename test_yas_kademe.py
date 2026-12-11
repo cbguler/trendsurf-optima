@@ -184,7 +184,7 @@ def test_katman_skor_ve_bayrak():
        "1 yildan buyuklerde bayrak (AL siniri) yok")
     ok(list(d.loc[["K0", "K1", "K2", "K3", "T1", "KB"], "Yas_Kesinti"]) == [30, 20, 10, 0, 20, 0], "Yas_Kesinti yuzdesi")
     _uy = lambda r: pd.concat([r, pd.Series({"SMA60_Alti": False, "Ret3M": 5.0})])   # v2.0.7.448
-    ok(U.get_signal_row(_uy(d.loc["K0"]), 90, 50, "YUKSELIS") == ("TUT İZLE", "sig-t"), "genc kripto: AL -> TUT IZLE")
+    ok(U.get_signal_row(_uy(d.loc["K0"]), 90, 50, "YUKSELIS") == ("TUT", "sig-t"), "genc kripto: AL -> TUT IZLE")
     ok(U.get_signal_row(_uy(d.loc["K1"]), 90, 50, "YUKSELIS")[0] == "AL", "1-2 yil: AL siniri yok (yalniz skor eksilir)")
 
 

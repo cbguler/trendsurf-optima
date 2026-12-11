@@ -311,7 +311,7 @@ def sat_mi(ma20_oran) -> bool:
 #   TUT IZLE : diger her durum (gostergeler bilinmiyorsa da)
 # GUCLU AL / KADEMELI AL kaldirildi. Optima skoru tablolarda bilgi olarak gosterilmeye devam eder.
 AL_ETIKET, AL_SINIF = "AL", "sig-g"
-TUT_ETIKET, TUT_SINIF = "TUT İZLE", "sig-t"
+TUT_ETIKET, TUT_SINIF = "TUT", "sig-t"
 
 # Kripto diliminde Trend-Risk adayi olamayanlar: fiyati dolara/avroya ya da altina bagli tokenler (v2.0.7.445'te
 # portfoy_optimizasyon'da tanimlandi; sinyal de kullandigi icin buraya tasindi). TL'nin deger kaybi bunlarin 3 aylik
@@ -409,7 +409,7 @@ def sinirli_veri_mi(kategori, son_fiyat, gecmis_gun) -> bool:
 def sinyal_sinirla(lbl, cls, sinirli):
     """Sinirli veride AL etiketlerini TUT IZLE'ye indirir; diger etiketler aynen kalir."""
     if sinirli and lbl in _AL_ETIKETLERI:
-        return "TUT İZLE", "sig-t"
+        return "TUT", "sig-t"
     return lbl, cls
 
 

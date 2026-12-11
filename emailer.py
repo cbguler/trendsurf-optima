@@ -151,7 +151,7 @@ def _sig_lbl(score: float) -> str:
     """v2.0.7.444: skor yalniz AL / TUT IZLE ayrimini yapar; SAT fiyat/MA20 oranindan gelir (_sinyal_ve_renk)."""
     if score >= 80: return "GÜÇLÜ AL"
     if score >= 60: return "KADEMELİ AL"
-    return "TUT İZLE"
+    return "TUT"
 
 
 def _satir_bul(df_uni, ticker, cat=None):
@@ -184,10 +184,10 @@ def _sinyal_ve_renk(row, skor: float):
         lbl = AL_ETIKET if satir_trend_uygun(row) else TUT_ETIKET
         renk = "#00732f" if lbl == AL_ETIKET else "#8a5e00"
         if veri_sinirli_mi(row) and lbl == AL_ETIKET:
-            return "TUT İZLE", _sig_color(40.0)
+            return "TUT", _sig_color(40.0)
         return lbl, renk
     except Exception:
-        return "TUT İZLE", _sig_color(40.0)   # v2.0.7.448: kural uygulanamazsa notr
+        return "TUT", _sig_color(40.0)   # v2.0.7.448: kural uygulanamazsa notr
 
 
 def _th(text, align="left", width=None):
@@ -419,7 +419,7 @@ def _build_portfolio_section(portfolio: list, df_uni: pd.DataFrame) -> str:
         if not match.empty:
             skor = _optima_score(match.iloc[0])
         sl, sc = _sinyal_ve_renk(match.iloc[0] if not match.empty else None, skor)
-        if skor <= 0 and sl == "TUT İZLE":
+        if skor <= 0 and sl == "TUT":
             sl = "—"      # skoru olmayan (veri yok) pozisyon: eski davranis; tedbir etiketi ve SAT (fiyat/MA20) gosterilir
 
         pnl_pct = round((cur / mal - 1) * 100, 2) if mal > 0 and cur > 0 else 0.0
@@ -581,7 +581,7 @@ def _email_sig(sig: str) -> str:
         "AL":          "Al",          # v2.0.7.448
         "GÜÇLÜ AL":    "Güçlü<br>Al",
         "KADEMELİ AL": "Kademeli<br>Al",
-        "TUT İZLE":    "Tut<br>İzle",
+        "TUT":    "Tut",
         "SAT":         "Sat",
     }
     # v2.0.7.380: tedbir/KAP etiketleri (KAP UYARISI, KAP DIKKAT, ISLEME KAPALI...) iki kelimeliyse alt alta

@@ -83,7 +83,7 @@ def test_sinyal_siniri_ve_aciklama():
         _db_geri(db, orj)
     # v2.0.7.448: AL = Trend-Risk uygunlugu (SMA60 ustu + Ret3M > 0); sinirli veride AL -> TUT IZLE
     _uy = lambda r: pd.concat([r, pd.Series({"SMA60_Alti": False, "Ret3M": 5.0})])
-    ok(U.get_signal_row(_uy(d.loc["GNC2"]), 90, 50, "YUKSELIS") == ("TUT İZLE", "sig-t"), "genc fon: AL -> TUT IZLE")
+    ok(U.get_signal_row(_uy(d.loc["GNC2"]), 90, 50, "YUKSELIS") == ("TUT", "sig-t"), "genc fon: AL -> TUT IZLE")
     ok(U.get_signal_row(_uy(d.loc["ESKI"]), 90, 50, "YUKSELIS")[0] == "AL", "genc olmayan fon: sinyal degismez (AL)")
     a = U.veri_sinirli_aciklama(d.loc["GNC2"])
     ok("Genç fon" in a and "%30 düşürülmüştür" in a and "AL sinyali" in a, "TEFAS'a ozgu aciklama metni")

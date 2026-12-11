@@ -91,7 +91,7 @@ def veri_sinirli_aciklama(row) -> str:
     if str(row.get("Kategori")) == "TEFAS" or genc_fon_mu(row):
         return ("Genç fon: yaklaşık bir yıldan kısa fiyat geçmişi var. Getiri, RSI ve volatilite kısa bir geçmişe "
                 f"dayandığı için Optima Skor düşük güvenilirliktedir; skor %{pct} düşürülmüştür ve AL sinyali "
-                "üretilmez, en fazla TUT İZLE verilir.")
+                "üretilmez, en fazla TUT verilir.")
     try:
         g = int(float(row.get("Gecmis_Gun")))
     except Exception:
@@ -99,10 +99,10 @@ def veri_sinirli_aciklama(row) -> str:
     if str(row.get("Kategori")) == "KRIPTO":
         return (f"Genç kripto varlık: BtcTurk'te {g} günlük fiyat geçmişi var (365 günden az, yaklaşık bir yıl). "
                 f"Optima Skor kısa bir teknik geçmişe dayandığı için %{pct} düşürülmüştür; AL sinyali üretilmez, "
-                "en fazla TUT İZLE verilir.")
+                "en fazla TUT verilir.")
     return (f"Yeni halka arz / kısa geçmiş: {g} işlem günü fiyat geçmişi var (260'tan az, yaklaşık bir yıl). "
             f"Optima Skor kısa bir teknik geçmişe dayandığı için %{pct} düşürülmüştür; AL sinyali üretilmez, "
-            "en fazla TUT İZLE verilir.")
+            "en fazla TUT verilir.")
 
 
 def yas_kesinti_aciklama(row) -> str:

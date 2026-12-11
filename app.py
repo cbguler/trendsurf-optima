@@ -1828,7 +1828,7 @@ def _uyari_ozeti_goster(tickerlar, harita, sinirli_goster=True):
             '<div style="border:2px solid #b45309;border-left:10px solid #b45309;background:#fef3c7;'
             'padding:8px 16px;border-radius:8px;margin:6px 0 12px 0;color:#5a2d02;font-size:14px;font-weight:600;">'
             f'Sınırlı veri: {len(sinirli)} hissenin fiyat geçmişi 260 işlem gününden kısa '
-            f'({_html.escape(gosterilen)}). Bu hisseler için AL sinyali üretilmez; en fazla TUT İZLE verilir.</div>',
+            f'({_html.escape(gosterilen)}). Bu hisseler için AL sinyali üretilmez; en fazla TUT verilir.</div>',
             unsafe_allow_html=True)
 # ══ BITIS: TEDBIR_SINYAL ═══════════════════════════════════════════════════════════════
 
@@ -8009,7 +8009,7 @@ elif page=="Portföyüm":
         _kz_pct = round(((_guncel/_alis-1)*100) if _alis>0 else 0.0, 2)
 
         # v2.0.7.336 (2 Ekim 2026, Bahri'nin bulgusu - CVL/BAG icin tablo
-        # "TUT İZLE" derken hemen altindaki Detay paneli AYNI varlik icin
+        # "TUT" derken hemen altindaki Detay paneli AYNI varlik icin
         # "NET SAT" gosteriyordu, skor ikisinde de 0.0 oldugu halde):
         # KOK NEDEN - bu satir "hizli yontem" (Ret1M isaretine bakan kaba
         # bir tahmin) kullaniyordu, Detay paneli ise enrich()'in MA20
@@ -8168,7 +8168,7 @@ elif page=="Portföyüm":
                      "(en iyi 100). Boşsa varlık şu an Trend-Risk'e uygun değil (AL sinyalinde değil)."),
             "Sinyal": st.column_config.TextColumn(
                 width=120, alignment="center",
-                help="AL / SAT / TUT İZLE (Trend-Risk kuralı). Detay için satırı seçin."),
+                help="AL / SAT / TUT (Trend-Risk kuralı). Detay için satırı seçin."),
         }
     )
 
@@ -8785,7 +8785,7 @@ elif page in CAT:
     # diger etiketler (tedbir/KAP); grup icinde Trend-Risk Puani azalan (puani olmayan sonra), sonra Optima Skoru.
     from portfoy_optimizasyon import trend_risk_puanlari
     _tr_puan = trend_risk_puanlari(df_uni, cat_code)
-    _grup_sira = {"AL": 0, "TUT İZLE": 1, "SAT": 2}
+    _grup_sira = {"AL": 0, "TUT": 1, "SAT": 2}
     df_cat = df_cat.assign(
         _sinyal=_sinyal_hizli_tum.values,
         _trp=df_cat["Ticker"].astype(str).map(_tr_puan),
@@ -8802,7 +8802,7 @@ elif page in CAT:
     df_page_show.columns = ["Ticker","Ad","Optima Skoru","Trend-Risk Puanı","Sinyal","3A Getiri %","1A Getiri %",
                             "Son Fiyat","RSI"]
     df_page_show["Ad"] = df_page_show["Ad"].astype(str).str[:50]
-    st.caption(f"{len(df_cat)} varlık - Trend-Risk Puanına göre sıralı (önce AL, sonra TUT İZLE, sonra SAT; "
+    st.caption(f"{len(df_cat)} varlık - Trend-Risk Puanına göre sıralı (önce AL, sonra TUT, sonra SAT; "
                "puanı olmayanlar Optima Skoruna göre). Puan Ana Sayfa'daki ile aynıdır.")
     new_sel = clickable_table(df_page_show, key=f"cat_{page}_full", sel_ticker=sel_now)
     if new_sel and new_sel != sel_now:
