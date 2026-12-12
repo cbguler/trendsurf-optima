@@ -55,7 +55,7 @@ ok(adlar(f) == ["T", "MA20", "MA50"] and yax(f) == ["yaxis"] and f.layout.height
 f = candle_fig(hacimli, "T", gostergeler={"ma": False})
 ok(adlar(f) == ["T", "Hacim"], "MA kapali")
 f = candle_fig(hacimli, "T", gostergeler={"boll": True})
-ok(adlar(f).count("Bollinger") == 2 and sum(1 for t in f.data if t.name == "Bollinger" and t.showlegend) == 1, "Bollinger: iki bant, tek aciklama")
+ok(sorted(n for n in adlar(f) if n.startswith("Bollinger")) == ["Bollinger alt", "Bollinger üst"], "Bollinger: ust ve alt bant ayri adla (imlec kutusunda ayirt edilir)")
 f = candle_fig(hacimli, "T", gostergeler={"rsi": True})
 ok(yax(f) == ["yaxis", "yaxis2", "yaxis3"] and tuple(f.layout.yaxis3.range) == (0, 100) and list(f.layout.meta["sabit_y"]) == ["yaxis3"], "RSI paneli: 3. eksen 0-100 ve sabit isaretli")
 rsi = next(t for t in f.data if t.name == "RSI (14)")

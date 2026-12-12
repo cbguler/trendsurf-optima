@@ -2837,8 +2837,9 @@ def candle_fig(hist, ticker, varsayilan_gun=90, gostergeler=None):
         if g["boll"] and len(hist) >= 20:
             _orta = hist.Close.rolling(20).mean()
             _sd = hist.Close.rolling(20).std()
-            for _i, _seri in enumerate((_orta + 2 * _sd, _orta - 2 * _sd)):
-                _ekle(go.Scatter(x=hist.index, y=_seri, name="Bollinger", showlegend=(_i == 0),
+            # v2.0.7.461: iki bant ayri adla (imlec kutusunda hangisi oldugu belli olsun): "Bollinger ust" / "Bollinger alt"
+            for _ad, _seri in (("Bollinger üst", _orta + 2 * _sd), ("Bollinger alt", _orta - 2 * _sd)):
+                _ekle(go.Scatter(x=hist.index, y=_seri, name=_ad,
                                  line=dict(color="#7f9cc9", width=1, dash="dot")))
 
         if has_volume:
@@ -2882,9 +2883,9 @@ def candle_fig(hist, ticker, varsayilan_gun=90, gostergeler=None):
         if ek_macd:
             _m = hist.Close.ewm(span=12).mean() - hist.Close.ewm(span=26).mean()
             _s = _m.ewm(span=9).mean()
-            _ekle(go.Bar(x=hist.index, y=_m - _s, name="MACD hist", marker_color="#9db4d8", showlegend=False), "macd")
+            _ekle(go.Bar(x=hist.index, y=_m - _s, name="MACD histogram", marker_color="#9db4d8", showlegend=False), "macd")
             _ekle(go.Scatter(x=hist.index, y=_m, name="MACD", line=dict(color="#1b2a4a", width=1.3)), "macd")
-            _ekle(go.Scatter(x=hist.index, y=_s, name="Sinyal", line=dict(color="#f4a300", width=1.3)), "macd")
+            _ekle(go.Scatter(x=hist.index, y=_s, name="MACD sinyal", line=dict(color="#f4a300", width=1.3)), "macd")
     else:
         col = "Close" if "Close" in hist.columns else hist.columns[0]
         if hist[col].nunique() < 2:
