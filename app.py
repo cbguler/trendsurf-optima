@@ -2768,90 +2768,94 @@ _CANDLE_LEGEND = dict(
     entrywidth=120, entrywidthmode="pixels", itemsizing="constant", tracegroupgap=0)
 
 
-def candle_fig(hist, ticker, varsayilan_gun=90):
+def candle_fig(hist, ticker, varsayilan_gun=90, gostergeler=None):
     """v2.0.3: Mum grafigi + opsiyonel hacim subplot.
 
     Volume kolonu varsa (BIST/KRIPTO) altta tek-renk hacim cubuklari gosterilir.
     DOVIZ/MADEN/TEFAS'ta Volume yok -> eski tek-panel davranis korunur.
 
-    v2.0.7.275 (8 Eylul 2026, Bahri'nin bulgusu - "eksenlerin degerleri
-    yok olmus, cizgiler/hacim disari tasiyor"): `varsayilan_gun` artik
-    parametre (cagiran taraf, secili "Periyot"a gore farkli bir baslangic
-    penceresi isteyebilir). Y ekseni SABIT (autorange=False) OLMAKTAN
-    CIKARILDI - artik autorange=True, boylece kullanici mouse tekerlegiyle
-    X araligini degistirdiginde Y ekseni GORUNEN veriye gore KENDILIGINDEN
-    yeniden olceklenir (MA cizgileri/hacim cubuklari artik disari
-    TASMAZ). Eksen etiketleri (sayilar/tarihler) de ACIKCA gorunur
-    yapildi - render_candle_interactive() Streamlit'in kendi varsayilan
-    temasini SAGLAMADIGI icin, bu bilgiler ARTIK candle_fig'in kendi
-    JSON'unda acikca bulunuyor.
-    """
+    v2.0.7.275: `varsayilan_gun` cagiran tarafin secili "Periyot"a gore baslangic
+    penceresi; eksenler acikca gorunur (tema bilesende saglanmadigi icin).
+
+    v2.0.7.460 (12 Aralik 2026, Bahri'nin talebi - Almanya surumundeki grafik
+    hosuna gitti): `gostergeler` sozlugu ({"ma","boll","rsi","macd"}) ile MA20/MA50,
+    Bollinger bantlari, RSI paneli (0-100, 30/70 cizgileri) ve MACD paneli istege
+    bagli eklenir. Varsayilan (None) = eski gorunum: yalniz MA20/MA50. RSI/MACD/
+    Bollinger tanimlari skor motoruyla aynidir (RSI basit ortalamali, MACD 12-26-9,
+    Bollinger 20 gun/2 std). Tarayici tarafi her paneli gorunen araliga gore
+    olcekler; RSI sabit kalir (layout.meta.sabit_y)."""
     if not HAS_PLOTLY or hist.empty: return None
+    g = {"ma": True, "boll": False, "rsi": False, "macd": False}
+    g.update(gostergeler or {})
     has_ohlc = all(c in hist.columns for c in ["Open","High","Low","Close"])
     use_candle = has_ohlc and len(hist) >= 5 and (hist["High"] - hist["Low"]).sum() > 0
 
-    # v2.0.3: Hacim var mi? (sadece anlamliysa subplot olusturalim)
     has_volume = (use_candle and "Volume" in hist.columns
                   and hist["Volume"].fillna(0).sum() > 0)
-    # v2.0.7.442: fonlarda hacim yerine gunluk NET PARA AKISI (pay farki x fiyat, TL; artı/eksi) alt panelde
     has_akis = (use_candle and not has_volume and "Net_Akis" in hist.columns
                 and hist["Net_Akis"].fillna(0).abs().sum() > 0)
     iki_panel = has_volume or has_akis
 
-    if iki_panel:
+    ek_rsi = bool(g["rsi"]) and use_candle and len(hist) >= 15
+    ek_macd = bool(g["macd"]) and use_candle and len(hist) >= 27
+    n_ek = int(ek_rsi) + int(ek_macd)
+    satirlar = ["fiyat"] + (["alt"] if iki_panel else []) + (["rsi"] if ek_rsi else []) + (["macd"] if ek_macd else [])
+    sira = {ad: i + 1 for i, ad in enumerate(satirlar)}
+    use_sub = len(satirlar) > 1
+    if use_sub:
         from plotly.subplots import make_subplots
-        fig = make_subplots(rows=2, cols=1, shared_xaxes=True,
-                            row_heights=[0.75, 0.25], vertical_spacing=0.03)
+        if n_ek == 0:
+            _yuk = [0.75, 0.25]                       # eski iki panelli gorunum aynen
+        else:
+            _w = {"fiyat": 0.56, "alt": 0.14, "rsi": 0.15, "macd": 0.15}
+            _top = sum(_w[a] for a in satirlar)
+            _yuk = [_w[a] / _top for a in satirlar]
+        fig = make_subplots(rows=len(satirlar), cols=1, shared_xaxes=True,
+                            row_heights=_yuk, vertical_spacing=0.03 if n_ek == 0 else 0.025)
     else:
         fig = go.Figure()
 
+    def _ekle(tr, ad="fiyat"):
+        if use_sub:
+            fig.add_trace(tr, row=sira[ad], col=1)
+        else:
+            fig.add_trace(tr)
+
     if use_candle:
-        candle_trace = go.Candlestick(
+        _ekle(go.Candlestick(
             x=hist.index, open=hist.Open, high=hist.High,
             low=hist.Low, close=hist.Close, name=ticker,
             increasing_line_color="#00732f", decreasing_line_color="#b71c1c",
-            increasing_fillcolor="#e8f9ee", decreasing_fillcolor="#fde8e8")
-        if iki_panel:
-            fig.add_trace(candle_trace, row=1, col=1)
-        else:
-            fig.add_trace(candle_trace)
+            increasing_fillcolor="#e8f9ee", decreasing_fillcolor="#fde8e8"))
 
-        if len(hist) >= 20:
-            ma20_trace = go.Scatter(x=hist.index, y=hist.Close.rolling(20).mean(),
-                name="MA20", line=dict(color="#1b2a4a", width=1.5, dash="dot"))
-            if iki_panel:
-                fig.add_trace(ma20_trace, row=1, col=1)
-            else:
-                fig.add_trace(ma20_trace)
-        if len(hist) >= 50:
-            ma50_trace = go.Scatter(x=hist.index, y=hist.Close.rolling(50).mean(),
-                name="MA50", line=dict(color="#f4a300", width=1.5, dash="dash"))
-            if iki_panel:
-                fig.add_trace(ma50_trace, row=1, col=1)
-            else:
-                fig.add_trace(ma50_trace)
+        if g["ma"] and len(hist) >= 20:
+            _ekle(go.Scatter(x=hist.index, y=hist.Close.rolling(20).mean(),
+                name="MA20", line=dict(color="#1b2a4a", width=1.5, dash="dot")))
+        if g["ma"] and len(hist) >= 50:
+            _ekle(go.Scatter(x=hist.index, y=hist.Close.rolling(50).mean(),
+                name="MA50", line=dict(color="#f4a300", width=1.5, dash="dash")))
+        if g["boll"] and len(hist) >= 20:
+            _orta = hist.Close.rolling(20).mean()
+            _sd = hist.Close.rolling(20).std()
+            for _i, _seri in enumerate((_orta + 2 * _sd, _orta - 2 * _sd)):
+                _ekle(go.Scatter(x=hist.index, y=_seri, name="Bollinger", showlegend=(_i == 0),
+                                 line=dict(color="#7f9cc9", width=1, dash="dot")))
 
-        # v2.0.3.1: Hacim cubuklari (mum rengiyle - mavi yukselen/lacivert dusen)
         if has_volume:
-            # Her gun icin yon: close >= open -> yukselen (mavi), aksi -> dusen (lacivert)
             _up_color   = "#3b7dd8"   # mavi - yukselen gun
             _down_color = "#1b2a4a"   # lacivert - dusen gun
             _bar_colors = [
                 _up_color if (c >= o) else _down_color
                 for c, o in zip(hist["Close"], hist["Open"])
             ]
-            fig.add_trace(go.Bar(
+            _ekle(go.Bar(
                 x=hist.index, y=hist["Volume"],
                 name="Hacim",
                 marker=dict(color=_bar_colors),
                 opacity=0.75,
                 showlegend=False
-            ), row=2, col=1)
+            ), "alt")
         if has_akis:
-            # v2.0.7.449 (Bahri'nin talebi - "mavi/lacivert daha uygun bir renk uyumu olur ... BIST ve kripto
-            # grafiklerindekiler gibi standart"): cubuk yuksekligi akisin BUYUKLUGU (hacim gibi hep pozitif),
-            # renk YONU: mavi = net giris, lacivert = net cikis (hacimdeki yukselen/dusen paletiyle ayni).
-            # Isaretli tutar uzerine gelince yazar. Akis olmayan gunde cubuk yok.
             _ak = hist["Net_Akis"]
             _yat = hist["Yatirimci"] if "Yatirimci" in hist.columns else pd.Series(float("nan"), index=hist.index)
 
@@ -2859,13 +2863,28 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
                 return f"{abs(v):,.0f}".replace(",", ".")
             _etiket = [("" if v != v else (f"Net giriş +{_tl(v)} TL" if v >= 0 else f"Net çıkış -{_tl(v)} TL"))
                        for v in _ak]
-            fig.add_trace(go.Bar(
+            _ekle(go.Bar(
                 x=hist.index, y=_ak.abs(), name="Para akışı",
                 marker=dict(color=["#3b7dd8" if (v == v and v >= 0) else "#1b2a4a" for v in _ak]),
                 opacity=0.75, showlegend=False,
                 customdata=[[e, ("" if y != y else f"{int(y):,}".replace(",", "."))] for e, y in zip(_etiket, _yat)],
                 hovertemplate="%{x|%d.%m.%Y}<br>%{customdata[0]}<br>Yatırımcı: %{customdata[1]}<extra></extra>",
-            ), row=2, col=1)
+            ), "alt")
+        if ek_rsi:
+            _d = hist.Close.diff()
+            _gk = _d.where(_d > 0, 0.0).rolling(14).mean()
+            _ls = (-_d.where(_d < 0, 0.0)).rolling(14).mean()
+            _rsi = 100 - 100 / (1 + _gk / _ls)
+            _rsi = _rsi.where(~((_ls == 0) & (_gk > 0)), 100.0)
+            _ekle(go.Scatter(x=hist.index, y=_rsi, name="RSI (14)", line=dict(color="#1b2a4a", width=1.3)), "rsi")
+            for _lv in (30, 70):
+                fig.add_hline(y=_lv, line=dict(color="#9aa8bf", width=1, dash="dash"), row=sira["rsi"], col=1)
+        if ek_macd:
+            _m = hist.Close.ewm(span=12).mean() - hist.Close.ewm(span=26).mean()
+            _s = _m.ewm(span=9).mean()
+            _ekle(go.Bar(x=hist.index, y=_m - _s, name="MACD hist", marker_color="#9db4d8", showlegend=False), "macd")
+            _ekle(go.Scatter(x=hist.index, y=_m, name="MACD", line=dict(color="#1b2a4a", width=1.3)), "macd")
+            _ekle(go.Scatter(x=hist.index, y=_s, name="Sinyal", line=dict(color="#f4a300", width=1.3)), "macd")
     else:
         col = "Close" if "Close" in hist.columns else hist.columns[0]
         if hist[col].nunique() < 2:
@@ -2875,25 +2894,9 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
             fill="tozeroy", fillcolor="rgba(27,42,74,.07)")
         fig.add_trace(line_trace)
 
-    # Y ekseni — fiyat aralığını GORUNEN pencereye gore ayarla
-    # v2.0.7.270: X ekseni varsayilan gorunumu belli bir pencereye (artik
-    # PARAMETRE - varsayilan_gun) sabitlendi. Grafigin kendisi (mum/MA
-    # cizgileri) HALA TUM gecmisi iceriyor (artik her zaman 5 yil).
     _uc_son_tarih = hist.index[-1]
     _uc_baslangic = max(hist.index[0], _uc_son_tarih - pd.Timedelta(days=varsayilan_gun))
 
-    # v2.0.7.277 (8 Eylul 2026, Bahri'nin bulgusu - "mumlar/hacim
-    # basilmis gibi yassilasti"): v2.0.7.275'teki autorange=True KOK
-    # NEDENDI - Plotly'nin autorange'i GORUNEN X penceresine DEGIL,
-    # figurdeki TUM veriye (artik her zaman 5 yil!) gore olcekliyordu -
-    # dar bir pencerede (orn. 90 gun) fiyat hep dar bir aralikta
-    # kalirken, 5 yillik TUM verinin genis araligina gore cizilince
-    # mumlar "yassi" gorunuyordu. Cozum: Y ekseni yeniden SABIT
-    # (autorange=False) yapildi, ama ARTIK SADECE GORUNEN pencerenin
-    # (varsayilan_gun) verisine gore hesaplaniyor - render_candle_
-    # interactive'deki JS de HER tekerlek hareketinde bu HESAPLAMAYI
-    # (Plotly'nin autorange'ine GUVENMEDEN) kendisi TEKRARLIYOR (bkz.
-    # asagidaki fonksiyonun JS kismi).
     _gorunen = hist[(hist.index >= _uc_baslangic) & (hist.index <= _uc_son_tarih)]
     if _gorunen.empty:
         _gorunen = hist
@@ -2906,65 +2909,50 @@ def candle_fig(hist, ticker, varsayilan_gun=90):
                         showticklabels=True,
                         tickfont=dict(size=11, color="#3d4a63"))
 
-    if iki_panel:
+    if use_sub:
         _hacim_min = 0.0
-        if has_volume:
-            _gorunen_hacim = _gorunen["Volume"] if "Volume" in _gorunen.columns else None
-            _hacim_max = float(_gorunen_hacim.max()) * 1.05 if _gorunen_hacim is not None and len(_gorunen_hacim) else None
-        else:   # v2.0.7.449: para akisi buyuklugu (hep pozitif) - hacim gibi 0'dan baslar
-            _ga = _gorunen["Net_Akis"].dropna().abs() if "Net_Akis" in _gorunen.columns else pd.Series(dtype=float)
-            _hacim_max = float(_ga.max()) * 1.05 if len(_ga) and float(_ga.max()) > 0 else None
-        # 2 satirli subplot duzeni
+        _hacim_max = None
+        if iki_panel:
+            if has_volume:
+                _gorunen_hacim = _gorunen["Volume"] if "Volume" in _gorunen.columns else None
+                _hacim_max = float(_gorunen_hacim.max()) * 1.05 if _gorunen_hacim is not None and len(_gorunen_hacim) else None
+            else:   # v2.0.7.449: para akisi buyuklugu (hep pozitif) - hacim gibi 0'dan baslar
+                _ga = _gorunen["Net_Akis"].dropna().abs() if "Net_Akis" in _gorunen.columns else pd.Series(dtype=float)
+                _hacim_max = float(_ga.max()) * 1.05 if len(_ga) and float(_ga.max()) > 0 else None
         fig.update_layout(
-            height=490, paper_bgcolor="#fff", plot_bgcolor="#fafbff",
+            height=(490 if iki_panel else 390) + 130 * n_ek, paper_bgcolor="#fff", plot_bgcolor="#fafbff",
             legend=_CANDLE_LEGEND,
-            margin=dict(l=55, r=15, t=40, b=30))
-        # v2.0.7.286 (10 Eylul 2026, Bahri'nin bulgusu - "X ekseninde
-        # tarih iki yerde gosteriliyor, ustteki gereksiz"): iki panelli
-        # (fiyat+hacim) duzende, UST panelin (row=1, fiyat) x-ekseni de
-        # _eksen_ortak'tan showticklabels=True miras aliyordu - bu,
-        # ALTTAKI (row=2, hacim) panelin zaten gosterdigi tarihleri
-        # TEKRAR gosteriyordu. Ust panelin tarih etiketleri KAPATILDI -
-        # shared_xaxes=True oldugu icin zaten AYNI tarihler, sadece
-        # ALTTA (tek yerde) gorunmesi yeterli.
-        fig.update_xaxes(**{**_eksen_ortak, "showticklabels": False},
-                         rangeslider=dict(visible=False), row=1, col=1)
-        fig.update_xaxes(**_eksen_ortak, row=2, col=1)
+            margin=dict(l=55, r=15, t=(70 if (n_ek or g["boll"]) else 40), b=30))
+        for _ad in satirlar:
+            _son = (_ad == satirlar[-1])
+            fig.update_xaxes(**{**_eksen_ortak, "showticklabels": _son},
+                             rangeslider=dict(visible=False), row=sira[_ad], col=1)
         fig.update_yaxes(**_eksen_ortak, range=[_y_min, _y_max], autorange=False, row=1, col=1)
-        fig.update_yaxes(**_eksen_ortak,
-                         range=([_hacim_min, _hacim_max] if _hacim_max is not None else None),
-                         autorange=(_hacim_max is None),
-                         title_text=("Hacim" if has_volume else "Para akışı (TL)"),
-                         title_font=dict(size=10, color="#6c7a9c"),
-                         row=2, col=1)
+        if iki_panel:
+            fig.update_yaxes(**_eksen_ortak,
+                             range=([_hacim_min, _hacim_max] if _hacim_max is not None else None),
+                             autorange=(_hacim_max is None),
+                             title_text=("Hacim" if has_volume else "Para akışı (TL)"),
+                             title_font=dict(size=10, color="#6c7a9c"),
+                             row=sira["alt"], col=1)
+        if ek_rsi:
+            fig.update_yaxes(**_eksen_ortak, range=[0, 100], autorange=False, row=sira["rsi"], col=1)
+        if ek_macd:
+            fig.update_yaxes(**_eksen_ortak, autorange=True, row=sira["macd"], col=1)
+        if ek_rsi:
+            _ri = sira["rsi"]
+            fig.update_layout(meta=dict(sabit_y=["yaxis" + (str(_ri) if _ri > 1 else "")]))
     else:
-        # Tek panel duzeni (DOVIZ/MADEN/TEFAS)
         fig.update_layout(height=390, paper_bgcolor="#fff", plot_bgcolor="#fafbff",
             xaxis=dict(**_eksen_ortak, rangeslider=dict(visible=False)),
             yaxis=dict(**_eksen_ortak, range=[_y_min, _y_max], autorange=False),
             legend=_CANDLE_LEGEND,
             margin=dict(l=55, r=15, t=40, b=30))
 
-    # v2.0.7.293 (12 Eylul 2026, Bahri'nin bulgusu - "11 Eylul goruluyor
-    # ama mum yarim gorunuyor"): son mumun GOVDESI kendi tarihinin
-    # ETRAFINDA bir miktar genislik kaplar - x ekseninin sag kenari TAM
-    # OLARAK son verinin tarihine esitse, mumun YARISI bu kenarin
-    # DISINDA kalip kirpiliyordu. Sag kenara gunun geri kalanini (12
-    # saat) tampon olarak ekleyerek son mumun TAMAMININ gorunmesi
-    # saglaniyor - baslangic tarihi DEGISMEDI, sadece sag kenar.
     fig.update_xaxes(range=[_uc_baslangic, _uc_son_tarih + pd.Timedelta(hours=12)])
     return fig
 
 
-# v2.0.7.274 (8 Eylul 2026, Bahri'nin talebi - "mouse tekerlegini
-# kullanarak, en son veri sabit kalmak sartiyla, veri zaman araliginin
-# arttirilip azaltilmasi"): standart Plotly scrollZoom (v2.0.7.273'te
-# denendi) YANLIS davranisti - o, imlecin ustune ODAKLANARAK ogeleri
-# buyutup kucultuyor, "en son veri sabit kalsin" sartini SAGLAMIYOR.
-# Bunun icin OZEL bir JS davranisi gerekiyor - st.plotly_chart yerine
-# st.components.v1.html ile TAM KONTROL sahibi oluyoruz (bu teknik
-# projede zaten baska bir yerde - cerez yazma ozelliginde - basariyla
-# kullaniliyordu, bkz. modul basi import notu).
 def _hist_canli_ile_tamamla(hist, canli_fiyat, kategori: str = ""):
     """v2.0.7.289 (12 Eylul 2026, Bahri'nin bulgusu - "grafikte son
     tarih eksik, seans sirasinda da gunun son verisi gorulmeli"):
@@ -3036,7 +3024,7 @@ def _hist_canli_ile_tamamla(hist, canli_fiyat, kategori: str = ""):
         return hist
 
 
-def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90):
+def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, gostergeler_goster: bool = True):
     """candle_fig()'i kullanarak figuru olusturur, SONRA onu ham
     st.plotly_chart YERINE ozel bir HTML+JS sarmalayicisi ile gosterir.
 
@@ -3096,7 +3084,18 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90):
     Donus degeri: (fig, zoom_araligi). zoom_araligi ya None (henuz
     zumlenmedi/JS basarisiz oldu) ya da {"baslangic":"YYYY-MM-DD",
     "bitis":"YYYY-MM-DD","gun":int} sozlugu."""
-    fig = candle_fig(hist, ticker, varsayilan_gun=varsayilan_gun)
+    # v2.0.7.460 (12 Aralik 2026, Bahri'nin talebi): Almanya surumundeki gibi gosterge secimi
+    # (MA20/MA50, Bollinger, RSI paneli, MACD paneli). Varsayilan: yalniz MA (eski gorunum).
+    _gst = None
+    if gostergeler_goster and hist is not None and not hist.empty and all(c in hist.columns for c in ("Open", "High", "Low", "Close")):
+        _gk = st.columns(4)
+        _gst = {
+            "ma": _gk[0].checkbox("MA20 / MA50", value=True, key=f"gst_ma_{key}"),
+            "boll": _gk[1].checkbox("Bollinger bantları", value=False, key=f"gst_boll_{key}"),
+            "rsi": _gk[2].checkbox("RSI paneli", value=False, key=f"gst_rsi_{key}"),
+            "macd": _gk[3].checkbox("MACD paneli", value=False, key=f"gst_macd_{key}"),
+        }
+    fig = candle_fig(hist, ticker, varsayilan_gun=varsayilan_gun, gostergeler=_gst)
     if fig is None:
         return None, None
 
@@ -3196,53 +3195,48 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90):
             return [];
         }}
 
-        var fiyatTrace = null, hacimTrace = null;
+        // v2.0.7.460: TUM paneller (fiyat, hacim/akis, RSI, MACD) icin genel Y olcekleme.
+        // RSI gibi sabit eksenler layout.meta.sabit_y ile bildirilir; Plotly cizince layout
+        // degistigi icin liste CIZIMDEN ONCE okunur.
+        var sabitY = (figData.layout && figData.layout.meta && figData.layout.meta.sabit_y) || [];
+        var seriler = [];
         for (var i = 0; i < figData.data.length; i++) {{
             var tr = figData.data[i];
-            if (tr.type === 'candlestick') {{
-                fiyatTrace = {{
-                    x: tr.x,  // tarihler hep duz metin dizisi (bdata DEGIL)
-                    high: alanCoz(tr.high),
-                    low: alanCoz(tr.low),
-                }};
-            }} else if (tr.yaxis === 'y2') {{
-                hacimTrace = {{
-                    x: tr.x,
-                    y: alanCoz(tr.y),
-                }};
-            }}
+            var ek = (tr.yaxis || "y").replace("y", "yaxis");
+            var xs = Array.isArray(tr.x) ? tr.x : alanCoz(tr.x);
+            var ys = [];
+            if (tr.type === 'candlestick') {{ ys.push(alanCoz(tr.high)); ys.push(alanCoz(tr.low)); }}
+            else {{ ys.push(alanCoz(tr.y)); }}
+            seriler.push({{ek: ek, x: xs.map(function (v) {{ return new Date(v).getTime(); }}), ys: ys, bar: tr.type === 'bar'}});
         }}
 
         function gorunenYAraligiHesapla(baslangicMs, bitisMs) {{
+            var m = {{}};
+            seriler.forEach(function (sr) {{
+                if (sabitY.indexOf(sr.ek) >= 0) return;
+                var r = m[sr.ek] || (m[sr.ek] = {{lo: null, hi: null, bar: false}});
+                if (sr.bar) r.bar = true;
+                for (var i = 0; i < sr.x.length; i++) {{
+                    if (sr.x[i] < baslangicMs || sr.x[i] > bitisMs) continue;
+                    for (var k = 0; k < sr.ys.length; k++) {{
+                        var v = sr.ys[k][i];
+                        if (v === null || v === undefined || v !== v) continue;
+                        if (r.lo === null || v < r.lo) r.lo = v;
+                        if (r.hi === null || v > r.hi) r.hi = v;
+                    }}
+                }}
+            }});
             var sonuc = {{}};
-            if (fiyatTrace) {{
-                var yMin = null, yMax = null;
-                for (var i = 0; i < fiyatTrace.x.length; i++) {{
-                    var t = new Date(fiyatTrace.x[i]).getTime();
-                    if (t < baslangicMs || t > bitisMs) continue;
-                    var lo = fiyatTrace.low[i], hi = fiyatTrace.high[i];
-                    if (yMin === null || lo < yMin) yMin = lo;
-                    if (yMax === null || hi > yMax) yMax = hi;
-                }}
-                if (yMin !== null) sonuc.yaxis = [yMin * 0.99, yMax * 1.01];
-            }}
-            if (hacimTrace) {{
-                var hMax = null, hMin = null;
-                for (var j = 0; j < hacimTrace.x.length; j++) {{
-                    var t2 = new Date(hacimTrace.x[j]).getTime();
-                    if (t2 < baslangicMs || t2 > bitisMs) continue;
-                    var v = hacimTrace.y[j];
-                    if (v === null || v !== v) continue;
-                    if (hMax === null || v > hMax) hMax = v;
-                    if (hMin === null || v < hMin) hMin = v;
-                }}
-                // v2.0.7.442: fon net para akisi eksi olabilir - aralik sifiri kapsar (hacimde hMin>=0 -> eskisi gibi)
-                if (hMax !== null) {{
-                    var alt = (hMin !== null && hMin < 0) ? hMin * 1.05 : 0;
-                    var ust = Math.max(hMax, 0) * 1.05;
-                    if (ust > alt) sonuc.yaxis2 = [alt, ust];
-                }}
-            }}
+            Object.keys(m).forEach(function (ek) {{
+                var r = m[ek]; if (r.lo === null) return;
+                var lo = r.lo, hi = r.hi;
+                if (r.bar) {{ lo = Math.min(lo, 0); hi = Math.max(hi, 0); }}
+                var pay = (hi - lo) * 0.05 || Math.abs(hi) * 0.01 || 1;
+                var fiyatEkseni = (ek === 'yaxis');
+                sonuc[ek + '.range'] = fiyatEkseni ? [lo * 0.99, hi * 1.01]
+                                                   : [(r.bar && lo === 0) ? 0 : lo - pay, hi + pay];
+                sonuc[ek + '.autorange'] = false;
+            }});
             return sonuc;
         }}
 
@@ -3277,11 +3271,33 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90):
             _zoomGonderZamanlayici = setTimeout(zoomDegeriGonder, 600);
         }}
 
+        var icGuncelleme = false;
+        figData.layout.dragmode = 'pan';   // v2.0.7.460: surukleyerek kaydirma (DE grafigindeki gibi)
         Plotly.newPlot(chartDiv, figData.data, figData.layout,
-            {{responsive: true, scrollZoom: false, displaylogo: false}});
+            {{responsive: true, scrollZoom: false, displaylogo: false}}).then(function () {{
+            var xr0 = chartDiv.layout.xaxis.range;
+            if (xr0) {{
+                icGuncelleme = true;
+                Plotly.relayout(chartDiv, gorunenYAraligiHesapla(new Date(xr0[0]).getTime(), new Date(xr0[1]).getTime()))
+                    .then(function () {{ icGuncelleme = false; }}, function () {{ icGuncelleme = false; }});
+            }}
+        }});
 
         tarihEtiketiGuncelle();
-        chartDiv.on('plotly_relayout', tarihEtiketiGuncelle);
+        chartDiv.on('plotly_relayout', function (e) {{
+            if (!icGuncelleme && e && e['xaxis.range[0]'] !== undefined && e['xaxis.range[1]'] !== undefined) {{
+                // kullanici surukledi/kaydirdi: sinirlar icinde tut, Y eksenlerini gorunen araliga gore yeniden olcekle
+                var b = new Date(e['xaxis.range[0]']).getTime(), z = new Date(e['xaxis.range[1]']).getTime(), w = z - b;
+                if (b < TAM_BASLANGIC_MS) {{ b = TAM_BASLANGIC_MS; z = b + w; }}
+                if (z > SON_TARIH_MS) {{ z = SON_TARIH_MS; b = z - w; }}
+                mevcutPencereMsTakip = w;
+                var g2 = gorunenYAraligiHesapla(b, z);
+                g2['xaxis.range'] = [new Date(b).toISOString(), new Date(z).toISOString()];
+                icGuncelleme = true;
+                Plotly.relayout(chartDiv, g2).then(function () {{ icGuncelleme = false; }}, function () {{ icGuncelleme = false; }});
+            }}
+            tarihEtiketiGuncelle();
+        }});
 
         chartDiv.addEventListener('click', function() {{
             tekerlekYakinlastirmaAktif = !tekerlekYakinlastirmaAktif;
@@ -3299,22 +3315,13 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90):
             yeniPencereMs = Math.max(MIN_PENCERE_MS, Math.min(TAM_PENCERE_MS, yeniPencereMs));
             mevcutPencereMsTakip = yeniPencereMs;  // ESZAMANLI guncelle
 
-            var yeniBaslangicMs = SON_TARIH_MS - yeniPencereMs;
-            var yAraliklari = gorunenYAraligiHesapla(yeniBaslangicMs, SON_TARIH_MS);
-
-            var _guncelleme = {{
-                'xaxis.range': [new Date(yeniBaslangicMs).toISOString(),
-                                 new Date(SON_TARIH_MS).toISOString()]
-            }};
-            if (yAraliklari.yaxis) {{
-                _guncelleme['yaxis.range'] = yAraliklari.yaxis;
-                _guncelleme['yaxis.autorange'] = false;
-            }}
-            if (yAraliklari.yaxis2) {{
-                _guncelleme['yaxis2.range'] = yAraliklari.yaxis2;
-                _guncelleme['yaxis2.autorange'] = false;
-            }}
-            Plotly.relayout(chartDiv, _guncelleme);
+            var _bitisMs = Math.min(new Date(chartDiv.layout.xaxis.range[1]).getTime(), SON_TARIH_MS);
+            var yeniBaslangicMs = _bitisMs - yeniPencereMs;
+            if (yeniBaslangicMs < TAM_BASLANGIC_MS) {{ yeniBaslangicMs = TAM_BASLANGIC_MS; _bitisMs = Math.min(SON_TARIH_MS, yeniBaslangicMs + yeniPencereMs); }}
+            var _guncelleme = gorunenYAraligiHesapla(yeniBaslangicMs, _bitisMs);
+            _guncelleme['xaxis.range'] = [new Date(yeniBaslangicMs).toISOString(), new Date(_bitisMs).toISOString()];
+            icGuncelleme = true;
+            Plotly.relayout(chartDiv, _guncelleme).then(function () {{ icGuncelleme = false; }}, function () {{ icGuncelleme = false; }});
         }}, {{passive: false}});
 
         // v2.0.7.301: bilesen protokolu - HAZIR ve YUKSEKLIK bildirimi.
@@ -3333,12 +3340,29 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90):
     # basina bir klasorde calisma zamaninda yaziliyor (ayni klasor
     # tekrar tekrar kullanilir, disk sismez).
     _guvenli_anahtar = re.sub(r'[^a-zA-Z0-9_]', '_', key)
-    _bilesen_dizin = os.path.join(tempfile.gettempdir(), "tso_zoom_bilesen", _guvenli_anahtar)
+    # v2.0.7.460: bilesen adi/klasoru ICERIK ozetini de tasir. Eskiden ayni anahtarla HTML yeniden yazilsa bile
+    # tarayicidaki iframe ayni kaldigi icin grafik degismiyordu (Playwright ile gercek tarayicida gorulduktan sonra
+    # duzeltildi: gosterge/periyot degisince iframe yeniden yuklenir). Ayni icerik = ayni iframe, yani Python'daki
+    # baska bir tiklama (orn. Grafigi Yorumla) kullanicinin yakinlastirmasini bozmaz. Ayni anahtarin eski varyantlari
+    # silinir (her klasorde 4.8 MB'lik Plotly.js var; disk sismesin).
+    import hashlib, shutil
+    _ozet = hashlib.md5(_html.encode("utf-8")).hexdigest()[:10]
+    _kok_dizin = os.path.join(tempfile.gettempdir(), "tso_zoom_bilesen")
+    _dizin_adi = f"{_guvenli_anahtar}__{_ozet}"
+    _bilesen_dizin = os.path.join(_kok_dizin, _dizin_adi)
     os.makedirs(_bilesen_dizin, exist_ok=True)
-    with open(os.path.join(_bilesen_dizin, "index.html"), "w", encoding="utf-8") as _f:
-        _f.write(_html)
-    _bilesen = components.declare_component(f"tso_zoom_{_guvenli_anahtar}", path=_bilesen_dizin)
-    _zoom_araligi = _bilesen(default=None, key=f"zoom_state_{_guvenli_anahtar}")
+    _index_yolu = os.path.join(_bilesen_dizin, "index.html")
+    if not os.path.exists(_index_yolu):
+        with open(_index_yolu, "w", encoding="utf-8") as _f:
+            _f.write(_html)
+    try:
+        for _d in os.listdir(_kok_dizin):
+            if _d != _dizin_adi and _d.rsplit("__", 1)[0] == _guvenli_anahtar:
+                shutil.rmtree(os.path.join(_kok_dizin, _d), ignore_errors=True)
+    except Exception:
+        pass
+    _bilesen = components.declare_component(f"tso_zoom_{_dizin_adi}", path=_bilesen_dizin)
+    _zoom_araligi = _bilesen(default=None, key=f"zoom_state_{_guvenli_anahtar}_{_ozet}")
     return fig, _zoom_araligi
 
 
@@ -6099,7 +6123,7 @@ def _kiyaslama_gunluk_serileri(portfolio, satislar=(), sermaye=()):
         _enag_seri, _enag_eksik_aylar = _enflasyon_gunluk_seri(
             _enag_oranlari, _gun_araligi, _baslangic)
         _sonuc["ENAG Enflasyon"] = _enag_seri
-        # v2.0.7.455: eksik ay yoksa onceki uyari temizlenir (eskiden bir kez yazilinca kaliyordu)
+        # v2.0.7.460: eksik ay yoksa onceki uyari temizlenir (eskiden bir kez yazilinca kaliyordu)
         st.session_state["_enag_eksik_aylar_uyarisi"] = _enag_eksik_aylar or None
     else:
         st.session_state["_enag_eksik_aylar_uyarisi"] = None
@@ -6198,7 +6222,7 @@ def _enflasyon_gunluk_seri(aylik_oranlar: dict, gun_araligi, baslangic):
     esit bilesik dagitimdir - ENAG gunluk veri yayinlamaz). Baslangic ayinda yalniz kapsanan gunler sayilir.
     Orani henuz aciklanmamis ay (bugunku ay ya da eksik ay) %0 katki verir (cizgi duz kalir); tamamlanmis ama
     kayitsiz aylar ikinci donus degerinde (UI uyarisi).
-    v2.0.7.455: kayitli ILK aydan once ENAG verisi yok - seri ilk kayitli ayin 1'inde %0'dan baslar, oncesi NaN.
+    v2.0.7.460: kayitli ILK aydan once ENAG verisi yok - seri ilk kayitli ayin 1'inde %0'dan baslar, oncesi NaN.
     Gun d'deki deger = baslangic gunu dahil, d gunu HARIC gunlerin carpani (baslangic gunu %0)."""
     import calendar as _cal_es
     import datetime as _dt_es
@@ -6446,7 +6470,7 @@ def _render_karsilastirma(_cur_user, portfolio):
         st.markdown("**Enflasyona Karşı Performans**")
         _portfoy_son = float(_seriler["Portföyünüz"].iloc[-1])
         _enf_son = float(_seriler["ENAG Enflasyon"].iloc[-1])
-        # v2.0.7.455: ENAG verisi portfoyun ilk alisindan SONRA basliyorsa (ilk kayitli ay Agustos 2026) iki getiri
+        # v2.0.7.460: ENAG verisi portfoyun ilk alisindan SONRA basliyorsa (ilk kayitli ay Agustos 2026) iki getiri
         # ayni donemi kapsamaz; yanlis "X puan ustunde/altinda" yazilmaz, durum acikca soylenir.
         _enag_ilk = _seriler["ENAG Enflasyon"].first_valid_index()
         _portfoy_ilk = _seriler["Portföyünüz"].index[0]

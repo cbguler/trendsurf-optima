@@ -1008,6 +1008,15 @@ için grafiğe bir kez TIKLAYIN; tekrar tıklayınca tekerlek yeniden sayfayı
 kaydırır. Grafiğin sağ altındaki küçük etiket ("Tekerlek: Sayfa kaydırma" /
 "Tekerlek: Yakınlaştırma") o an hangi modda olduğunuzu gösterir.
 
+**Sürükleyerek kaydırma ve göstergeler (v2.0.7.460):** Grafiği fareyle
+sürükleyerek geçmişe doğru kaydırabilirsiniz; fiyat, hacim ve gösterge
+eksenleri o an görünen aralığa göre otomatik yeniden ölçeklenir. Grafiğin
+üstündeki dört kutu ile **MA20 / MA50**, **Bollinger bantları**, **RSI paneli**
+ve **MACD paneli** açılıp kapatılabilir (varsayılan: yalnız MA20 / MA50).
+RSI paneli 0-100 arasında sabittir ve 30 / 70 çizgileri gösterilir; RSI, MACD
+ve Bollinger, skor motorundaki tanımlarla aynıdır. Bir kutuyu değiştirdiğinizde
+grafik seçilen döneme göre yeniden açılır.
+
 Grafiğin altındaki **"Grafiği Yorumla"** düğmesi, o an görünen
 dönem için otomatik bir teknik yorum üretir (hareketli ortalama
 kesişimleri, destek/direnç seviyeleri, hacim onayı gibi sinyalleri
