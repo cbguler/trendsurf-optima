@@ -2950,6 +2950,10 @@ def candle_fig(hist, ticker, varsayilan_gun=90, gostergeler=None):
             margin=dict(l=55, r=15, t=40, b=30))
 
     fig.update_xaxes(range=[_uc_baslangic, _uc_son_tarih + pd.Timedelta(hours=12)])
+    # v2.0.7.460 (Bahri'nin talebi - Almanya grafigindeki gibi): imlec nereye gelirse gelsin (fiyat, hacim, RSI, MACD)
+    # ayni gune ait dikey cizgi ve TUM serilerin degerlerini gosteren tek kutu.
+    fig.update_xaxes(hoverformat="%d.%m.%Y")
+    fig.update_layout(hovermode="x unified", hoverlabel=dict(namelength=-1))
     return fig
 
 
