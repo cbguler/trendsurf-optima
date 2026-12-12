@@ -9580,3 +9580,7 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 
 ## v2.0.7.461 - Grafik: cizgi adlari imlec kutusunda (12.12.2026, dal tr-imlec-adlari)
 - Bollinger'in iki bandi "Bollinger ust" / "Bollinger alt" adiyla (ikisi de aciklamada); MACD histogrami "MACD histogram", MACD sinyal cizgisi "MACD sinyal" (tablolardaki AL/SAT "Sinyal" sutunuyla karismasin). MA20, MA50, RSI, Hacim, Para akisi zaten adlariyla gorunuyordu. test_grafik_gostergeler 15/15.
+
+## v2.0.7.462 - Grafik: imlec kutusunda gosterge aciklamasi (12.12.2026, dal tr-imlec-aciklama)
+- Bahri'nin istegi: Bollinger vb. cizgilerin uzerine gelince ne oldugu belli olsun. MA20, MA50, Bollinger ust/alt, RSI, MACD, MACD sinyal, MACD histogram izlerinde imlec kutusu artik "ad : deger | kisa aciklama" (ornek: Bollinger ust : 0.0048 | 20 gunluk ortalama + 2 standart sapma). Ozel hovertemplate adi dusurdugu icin ad `<extra>` ile geri verilir.
+- Test: test_grafik_gostergeler 17/17.

@@ -2830,17 +2830,21 @@ def candle_fig(hist, ticker, varsayilan_gun=90, gostergeler=None):
 
         if g["ma"] and len(hist) >= 20:
             _ekle(go.Scatter(x=hist.index, y=hist.Close.rolling(20).mean(),
-                name="MA20", line=dict(color="#1b2a4a", width=1.5, dash="dot")))
+                name="MA20", line=dict(color="#1b2a4a", width=1.5, dash="dot"),
+                hovertemplate="%{y}  |  20 günlük basit ortalama<extra>MA20</extra>"))
         if g["ma"] and len(hist) >= 50:
             _ekle(go.Scatter(x=hist.index, y=hist.Close.rolling(50).mean(),
-                name="MA50", line=dict(color="#f4a300", width=1.5, dash="dash")))
+                name="MA50", line=dict(color="#f4a300", width=1.5, dash="dash"),
+                hovertemplate="%{y}  |  50 günlük basit ortalama<extra>MA50</extra>"))
         if g["boll"] and len(hist) >= 20:
             _orta = hist.Close.rolling(20).mean()
             _sd = hist.Close.rolling(20).std()
             # v2.0.7.461: iki bant ayri adla (imlec kutusunda hangisi oldugu belli olsun): "Bollinger ust" / "Bollinger alt"
-            for _ad, _seri in (("Bollinger üst", _orta + 2 * _sd), ("Bollinger alt", _orta - 2 * _sd)):
+            # v2.0.7.462: imlec kutusunda ad + deger + kisa aciklama (ozel sablon adi dusurdugu icin <extra> ile geri verilir)
+            for _ad, _seri, _ac in (("Bollinger üst", _orta + 2 * _sd, "20 günlük ortalama + 2 standart sapma"), ("Bollinger alt", _orta - 2 * _sd, "20 günlük ortalama - 2 standart sapma")):
                 _ekle(go.Scatter(x=hist.index, y=_seri, name=_ad,
-                                 line=dict(color="#7f9cc9", width=1, dash="dot")))
+                                 line=dict(color="#7f9cc9", width=1, dash="dot"),
+                                 hovertemplate="%{y}  |  " + _ac + "<extra>" + _ad + "</extra>"))
 
         if has_volume:
             _up_color   = "#3b7dd8"   # mavi - yukselen gun
@@ -2877,15 +2881,19 @@ def candle_fig(hist, ticker, varsayilan_gun=90, gostergeler=None):
             _ls = (-_d.where(_d < 0, 0.0)).rolling(14).mean()
             _rsi = 100 - 100 / (1 + _gk / _ls)
             _rsi = _rsi.where(~((_ls == 0) & (_gk > 0)), 100.0)
-            _ekle(go.Scatter(x=hist.index, y=_rsi, name="RSI (14)", line=dict(color="#1b2a4a", width=1.3)), "rsi")
+            _ekle(go.Scatter(x=hist.index, y=_rsi, name="RSI (14)", line=dict(color="#1b2a4a", width=1.3),
+                         hovertemplate="%{y}  |  14 günlük göreceli güç endeksi (30 altı aşırı satım, 70 üstü aşırı alım)<extra>RSI (14)</extra>"), "rsi")
             for _lv in (30, 70):
                 fig.add_hline(y=_lv, line=dict(color="#9aa8bf", width=1, dash="dash"), row=sira["rsi"], col=1)
         if ek_macd:
             _m = hist.Close.ewm(span=12).mean() - hist.Close.ewm(span=26).mean()
             _s = _m.ewm(span=9).mean()
-            _ekle(go.Bar(x=hist.index, y=_m - _s, name="MACD histogram", marker_color="#9db4d8", showlegend=False), "macd")
-            _ekle(go.Scatter(x=hist.index, y=_m, name="MACD", line=dict(color="#1b2a4a", width=1.3)), "macd")
-            _ekle(go.Scatter(x=hist.index, y=_s, name="MACD sinyal", line=dict(color="#f4a300", width=1.3)), "macd")
+            _ekle(go.Bar(x=hist.index, y=_m - _s, name="MACD histogram", marker_color="#9db4d8", showlegend=False,
+                        hovertemplate="%{y}  |  MACD ile sinyal farkı<extra>MACD histogram</extra>"), "macd")
+            _ekle(go.Scatter(x=hist.index, y=_m, name="MACD", line=dict(color="#1b2a4a", width=1.3),
+                        hovertemplate="%{y}  |  12 ve 26 günlük üstel ortalamaların farkı<extra>MACD</extra>"), "macd")
+            _ekle(go.Scatter(x=hist.index, y=_s, name="MACD sinyal", line=dict(color="#f4a300", width=1.3),
+                        hovertemplate="%{y}  |  MACD'nin 9 günlük üstel ortalaması<extra>MACD sinyal</extra>"), "macd")
     else:
         col = "Close" if "Close" in hist.columns else hist.columns[0]
         if hist[col].nunique() < 2:
