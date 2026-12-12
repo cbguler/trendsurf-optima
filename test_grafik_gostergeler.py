@@ -79,5 +79,7 @@ ok(any(t.name == "Para akışı" for t in f.data) and yax(f) == ["yaxis", "yaxis
 cizgi = pd.DataFrame({"Close": c}, index=gun)
 f = candle_fig(cizgi, "T", gostergeler={"rsi": True, "macd": True, "boll": True})
 ok(f is not None and adlar(f) == ["T"], "OHLC yoksa cizgi grafigi, gosterge yok")
+for _f in (candle_fig(hacimli, "T"), candle_fig(hacimsiz, "T"), candle_fig(hacimli, "T", gostergeler={"rsi": True, "macd": True})):
+    ok(_f.layout.hovermode == "x unified" and _f.layout.xaxis.hoverformat == "%d.%m.%Y", "birlesik imlec kutusu (x unified), gg.aa.yyyy")
 print("\n%d/%d TAMAM" % (SONUC[0], sum(SONUC)))
 sys.exit(1 if SONUC[1] else 0)
