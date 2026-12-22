@@ -36,7 +36,7 @@ GUVENLIK: GEMINI_API_KEY GitHub Secrets'tan okunur, koda YAZILMAZ
 v2.0.7.162 (Bahri'nin talebi, 19 Agustos 2026 - "kaliplara daha sonra
 ekleme yapilabilir hale getirilebilir mi"): Kalip tanimlari ARTIK BURADA
 KOPYA TUTULMUYOR - db.get_kaliplar() ile Supabase'den, app.py ile AYNI
-kaynaktan okunuyor. Yeni kalip/kelime/etki eklemek Admin Paneli > "Kalip
+kaynaktan okunuyor. Yeni kalip/kelime/etki eklemek Abonelik > "Kalip
 Yonetimi" bolumunden yapilir, HICBIR DOSYADA kod degisikligi gerekmez.
 """
 import os
@@ -249,8 +249,8 @@ _RSS_KAYNAKLARI = [
 # haber_kaliplari/haber_kalip_kelime/haber_kalip_etki tablolarında.
 # app.py İLE AYNI KAYNAKTAN okunuyor (db.get_kaliplar) - önceki sürümde
 # burada olduğu gibi elle kopya tutmak GEREKMİYOR, "iki yerde de
-# güncelle" riski ortadan kalktı. Yeni kalıp/kelime eklemek Admin
-# Paneli > "Kalıp Yönetimi" bölümünden yapılır.
+# güncelle" riski ortadan kalktı. Yeni kalıp/kelime eklemek
+# Abonelik > "Kalıp Yönetimi" bölümünden yapılır (v2.0.7.471, yalnız yönetici).
 #
 # Kelime sınırı eşleştirme kuralı (v2.0.7.161'de bulunan "warning"
 # tuzağının çözümü) AYNEN KORUNUYOR: Türkçe sondan eklemeli olduğu için
@@ -905,7 +905,7 @@ def _calistir_asil():
 
     print(f"[haber_izleme] Baslangic: {datetime.datetime.now().isoformat()}")
     # v2.0.7.162: kaliplar HER TURDA yeniden yuklenir (script her calistiginda
-    # tazeden basliyor, onceki turdan hafiza yok) - Admin Panelinde yapilan
+    # tazeden basliyor, onceki turdan hafiza yok) - Abonelik sayfasinda yapilan
     # bir degisiklik EN GEC 10 dakika icinde (bir sonraki tur) devreye girer.
     _kaliplari_yukle()
     print(f"[haber_izleme] ZAMANLAMA: kaliplar yuklendi (+{_time_mod.time()-_tur_baslangic:.1f} sn)")

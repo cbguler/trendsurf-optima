@@ -943,6 +943,17 @@ def _init_db_bir_kez():
         kategori  TEXT NOT NULL,
         puan      NUMERIC NOT NULL
     )""")
+    # v2.0.7.471 (22 Aralik 2026, Bahri): kalip puanlari KISIYE OZEL. Satir yoksa haber_kalip_etki (baslangic puani) gecerli.
+    # puanlar: {"MADEN": 8, ...} JSON; NULL = kendi puani yok, yalniz acik/kapali ayari var.
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS kullanici_kalip_ayar (
+        kullanici_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kalip_key    TEXT    NOT NULL REFERENCES haber_kaliplari(kalip_key) ON DELETE CASCADE,
+        aktif        BOOLEAN NOT NULL DEFAULT TRUE,
+        puanlar      TEXT,
+        guncelleme   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (kullanici_id, kalip_key)
+    )""")
     _kaliplar_tohumla(conn)
 
     # sessions tablosu
@@ -1269,7 +1280,7 @@ def _init_db_bir_kez():
                        "ipo_valuations", "sayfa_ziyaretleri",
                        "ipo_xharz_degerler", "bildirim_eposta_olay",
                        "bildirim_eposta_gonderim", "faiz_arsiv", "bildirim_eposta_iptal",
-                       "uygulama_anahtar"):
+                       "uygulama_anahtar", "kullanici_kalip_ayar"):
         try:
             c.execute(f"ALTER TABLE {_rls_tablo} ENABLE ROW LEVEL SECURITY")
         except Exception as _e:
@@ -2840,7 +2851,7 @@ def ai_cagri_kaydet(adet: int = 1):
 
 
 # ══════════════════════════════════════════════════════════════
-# v2.0.7.162: KALIP YÖNETİMİ (okuma + CRUD) - Admin Paneli'nden çağrılır.
+# v2.0.7.162: KALIP YÖNETİMİ (okuma + CRUD) - kalip_yonetimi.py (Abonelik sayfası) çağırır.
 # ══════════════════════════════════════════════════════════════
 
 def get_kaliplar(sadece_aktif: bool = False) -> list:
@@ -3036,6 +3047,50 @@ def kalip_etki_kaydet(kalip_key: str, kategori: str, puan: float):
         conn.close()
     except Exception as e:
         print(f"[db] kalip_etki_kaydet hata: {e}", file=sys.stderr)
+
+
+def get_kullanici_kalip_ayarlari(kullanici_id) -> dict:
+    """v2.0.7.471: {kalip_key: {"aktif": bool, "puan": {kategori: puan} | None}} - yalniz bu kullanicinin kayitlari.
+    Kayit yoksa ya da hata olursa bos sozluk (baslangic puanlari gecerli kalir)."""
+    import json
+    if not kullanici_id:
+        return {}
+    try:
+        conn = get_conn()
+        try:
+            rows = conn.execute("SELECT kalip_key, aktif, puanlar FROM kullanici_kalip_ayar WHERE kullanici_id=?",
+                                (kullanici_id,)).fetchall()
+        finally:
+            conn.close()
+        return {r["kalip_key"]: {"aktif": bool(r["aktif"]), "puan": json.loads(r["puanlar"]) if r["puanlar"] else None} for r in rows}
+    except Exception as e:
+        print(f"[db] get_kullanici_kalip_ayarlari hata: {e}", file=sys.stderr)
+        return {}
+
+
+def kullanici_kalip_ayar_kaydet(kullanici_id, kalip_key: str, aktif: bool, puan) -> bool:
+    """v2.0.7.471: yalniz bu kullanicinin kaydini yazar. puan: {kategori: deger} ya da None (baslangic puanlari).
+    Kalip acik ve kendi puani yoksa satir silinir (varsayilana donus)."""
+    import json
+    if not kullanici_id:
+        return False
+    try:
+        conn = get_conn()
+        try:
+            if aktif and puan is None:
+                conn.execute("DELETE FROM kullanici_kalip_ayar WHERE kullanici_id=? AND kalip_key=?", (kullanici_id, kalip_key))
+            else:
+                conn.execute(
+                    "INSERT INTO kullanici_kalip_ayar (kullanici_id, kalip_key, aktif, puanlar, guncelleme) VALUES (?,?,?,?,now()) "
+                    "ON CONFLICT (kullanici_id, kalip_key) DO UPDATE SET aktif=EXCLUDED.aktif, puanlar=EXCLUDED.puanlar, guncelleme=now()",
+                    (kullanici_id, kalip_key, bool(aktif), None if puan is None else json.dumps({k: float(v) for k, v in puan.items()})))
+            conn.commit()
+        finally:
+            conn.close()
+        return True
+    except Exception as e:
+        print(f"[db] kullanici_kalip_ayar_kaydet hata: {e}", file=sys.stderr)
+        return False
 
 
 def otomatik_tespit_ekle(kalip_key: str, siddet: str, haber_basligi: str,

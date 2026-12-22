@@ -264,6 +264,7 @@ from db import init_db
 # v1.8.2 - init_db'yi session basina 1 kez calistir (PostgreSQL roundtrip'leri pahali)
 @st.cache_resource(show_spinner=False)
 def _init_db_once():
+    # v2.0.7.471: yeni tablo (kullanici_kalip_ayar). Bu gövde değişince önbellek anahtarı da değişir, init_db bir kez daha çalışır.
     init_db()
     return True
 
@@ -3851,7 +3852,7 @@ def save_email_cfg(cfg, user_id=None):
 # mi, kalıpların netleşmesi halinde hangi varlıkların skorları hangi
 # oranda etkilenecek tabloda görmek isterim"): 6 kalıp ARTIK KODA GÖMÜLÜ
 # DEĞİL — db.get_kaliplar() ile Supabase'den okunuyor. Yeni kalıp/kelime/
-# etki puanı eklemek Admin Paneli > "Kalıp Yönetimi" bölümünden yapılır,
+# etki puanı eklemek Abonelik > "Kalıp Yönetimi" bölümünden yapılır (v2.0.7.471),
 # KOD DEĞİŞİKLİĞİ/DEPLOY GEREKMEZ. Puan tablosu da aynı yerde görünür
 # hale geldi (Bahri'nin istediği "hangi kategori hangi oranda etkilenecek"
 # tablosu).
@@ -3860,8 +3861,8 @@ def save_email_cfg(cfg, user_id=None):
 # admin panelinden geri açılabilir).
 @st.cache_data(ttl=300, show_spinner=False)
 def _kalip_verilerini_yukle():
-    """5 dakikada bir tazelenir - Admin Paneli'nde bir kalıp
-    değiştirildiğinde de cache açıkça temizlenir (bkz. admin.py), yani
+    """5 dakikada bir tazelenir - Abonelik sayfasında (yönetici) bir kalıp
+    değiştirildiğinde de cache açıkça temizlenir (bkz. kalip_yonetimi.py), yani
     değişiklik en geç 5 dakikada, çoğu zaman ANINDA yansır."""
     from db import get_kaliplar
     try:
@@ -3877,6 +3878,15 @@ def _kalip_verilerini_yukle():
     return _tablosu, _isim, _aciklama
 
 _KALIP_TABLOSU, _KALIP_ISIM, _KALIP_ACIKLAMA = _kalip_verilerini_yukle()
+# v2.0.7.471: puanlar kişiye özel - ortak tablo, bu kullanıcının kendi puanları ve kapattığı kalıplarla değiştirilir.
+# Pop-up önizlemesi, onay listesi ve skor uygulaması aynı _KALIP_TABLOSU'nu okuduğu için hepsi tutarlı kalır.
+import kalip_yonetimi as _KY
+try:
+    _kisisel_kalip = _KY.kisisel_ayarlar(_cur_user["id"]) if _cur_user else {}
+except Exception as _ky_hata:                      # okunamazsa başlangıç puanlarıyla devam (uygulama durmaz)
+    print(f"[app] kisisel kalip ayarlari okunamadi: {_ky_hata}", flush=True)
+    _kisisel_kalip = {}
+_KALIP_TABLOSU = _KY.kisisel_tablo(_KALIP_TABLOSU, _kisisel_kalip)
 with st.sidebar:
     # v2.0.3.5: Sadece login aninda 2 kez oynayan hareketli logo, sonra statik logo
     if not st.session_state.get("logo_splash_played", False):
@@ -4536,6 +4546,9 @@ try:
 
     _bekleyen_tespitler = (
         _bekleyen_tespitler_onbellekli(_cur_user["id"]) if _cur_user else [])
+    # v2.0.7.471: kullanıcının kendisi için kapattığı kalıplar sorulmaz
+    _kapali_kalip = _KY.kapali_kaliplar(_kisisel_kalip)
+    _bekleyen_tespitler = [_t for _t in _bekleyen_tespitler if _t["kalip_key"] not in _kapali_kalip]
 except Exception:
     _bekleyen_tespitler = []
 
@@ -6804,7 +6817,7 @@ if page=="Ana Sayfa":
         # Kriterler: (1) Şiddet="Yüksek", (2) aynı kalıpta FARKLI
         # bir kaynaktan son 24 saatte başka bir tespit var (çoklu
         # kaynak teyidi), (3) kalıbın "istatistiksel_dayanak"
-        # bayrağı işaretli (Admin Panel > Kalıp Yönetimi'nden
+        # bayrağı işaretli (Abonelik > Kalıp Yönetimi'nden
         # ayarlanır - gerçek akademik/tarihsel dayanağı olan
         # kalıplar: jeopolitik, petrol, fed, kredi_notu,
         # tcmb_kredibilite).
@@ -6891,7 +6904,7 @@ if page=="Ana Sayfa":
         st.caption(
             "Kriterler: Şiddet=Yüksek + son 24 saatte farklı bir "
             "kaynaktan teyit + kalıbın istatistiksel dayanağı olması "
-            "(Admin Panel'den ayarlanır). Karşılamayanlar otomatik "
+            "(yönetici ayarlar). Karşılamayanlar otomatik "
             "reddedilir, skoru etkilemez. \"Tümünü Reddet\" ise kritersiz, "
             "bekleyen HEPSİNİ doğrudan reddeder.")
 
@@ -9896,8 +9909,9 @@ elif page=="Abonelik":
     # v2.0.7.214 (Bahri'nin talebi, 29 Ağustos 2026 — "Abonelik
     # Ayarları'na profil bilgileri, iletişim bilgileri, şifre
     # değişikliği eklensin, kalıp ayarları eskisi gibi admin panelinde
-    # kalsın"): Kalıp Yönetimi/Haber Akışı Bakımı BİLEREK buraya
-    # taşınmadı - admin.py'de kalmaya devam ediyor. Bu sayfaya sadece
+    # kalsın"). v2.0.7.471 (22 Aralık 2026): Bahri'nin yeni kararıyla
+    # Kalıp Yönetimi BU SAYFAYA taşındı (sayfanın sonu) ve puanlar kişiye
+    # özel oldu; Haber Akışı Bakımı admin.py'de. Bu sayfaya sadece
     # HER kullanıcının (admin dahil) kendi hesabına yönelik ayarlar
     # eklendi.
     st.divider()
@@ -9990,6 +10004,10 @@ elif page=="Abonelik":
         "tüm haber tespiti etkilerinizi HEMEN kapatır - geçmiş kayıtlar "
         "silinmez, sadece SİZİN için etkileri durdurulur."
     )
+
+    st.divider()
+    if _cur_user:
+        _KY.render(_cur_user)
 
 elif page=="Yardım":
     is_admin = _cur_user.get("is_admin", False)

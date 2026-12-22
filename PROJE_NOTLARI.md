@@ -9584,3 +9584,10 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 ## v2.0.7.462 - Grafik: imlec kutusunda gosterge aciklamasi (12.12.2026, dal tr-imlec-aciklama)
 - Bahri'nin istegi: Bollinger vb. cizgilerin uzerine gelince ne oldugu belli olsun. MA20, MA50, Bollinger ust/alt, RSI, MACD, MACD sinyal, MACD histogram izlerinde imlec kutusu artik "ad : deger | kisa aciklama" (ornek: Bollinger ust : 0.0048 | 20 gunluk ortalama + 2 standart sapma). Ozel hovertemplate adi dusurdugu icin ad `<extra>` ile geri verilir.
 - Test: test_grafik_gostergeler 17/17.
+
+## v2.0.7.471 - Kalip Yonetimi Abonelik sayfasinda, puanlar kisiye ozel (22 Aralik 2026, dal kalip-abonelik)
+**Bahri:** "TV'de de bu ayarlarin abonelik sayfasina gecmesini isterim. Ayrica her bir kullanicinin onayladigi kalip oranlari kendisine ozel olmali, digerlerini etkilememelidir. Kullanicilara da acik olmalidir." (v2.0.7.214'teki "kalip ayarlari admin panelinde kalsin" kararinin yerine gecer.)
+**Durum:** haber onaylari v2.0.7.203'ten beri kisiseldi, ama puanlar (`haber_kalip_etki`) ORTAKTI; sayfa abonelere acilinca birinin degisikligi herkesi etkilerdi.
+**Yapilan:** bolum admin.py'den yeni `kalip_yonetimi.py`'ye tasindi, Abonelik sayfasinin sonunda. Kisisel tablo `kullanici_kalip_ayar` (kullanici_id, kalip_key, aktif, puanlar JSON; RLS listesinde). `kisisel_tablo()` app.py'de `_KALIP_TABLOSU`'nu kullanicinin puanlariyla degistirir: pop-up onizlemesi, onay listesi ve skor ayni tabloyu okur. Kendisi icin kapattigi kalip sorulmaz ve uygulanmaz. Ortak ve yalniz yonetici: kelimeler, tarama, istatistiksel dayanak, kalip ekleme/silme, "Baslangic puani olarak kaydet" (haber_kalip_etki; kendi puanini girmemis herkes).
+**Gecis:** kaydi olmayan kullanici eskisiyle ayni puani kullanir; kimsenin skoru degismez. haber_izleme.py ortak tabloyu okumaya devam eder (AI istemindeki yon icin).
+**Test:** test_kalip_yonetimi.py 30/30 (veritabani ve ekran testleri icin KALIP_TEST_DSN = yerel Postgres; yoksa 7 mantik testi). Tarayicida iki kullanici: ayni onayli haber yoneticide Maden +12,0, kendi puanini giren abonede +3,0.

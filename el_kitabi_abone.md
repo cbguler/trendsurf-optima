@@ -1368,6 +1368,22 @@ tekrar önünüze çıkmaz (yeni bir haber makalesiyle gelse bile).
 - **Tümünü Reddet:** Bekleyen TÜM tespitleri (şart aramaksızın) tek
   tıkla reddeder.
 
+## 13.4 Kalıp Yönetimi — Kendi Etki Puanlarınız
+
+Abonelik sayfasının sonundaki **Kalıp Yönetimi (Beklenti Modu)**
+bölümünde her haber türünün (kalıbın) Değerli Maden, Döviz, BIST ve
+Kripto skorlarınızı kaç puan artıracağını ya da azaltacağını siz
+belirlersiniz. Bu ayarlar SİZE ÖZELDİR, diğer aboneleri etkilemez.
+
+- **Puanlarımı Kaydet:** Girdiğiniz puanlar, onayladığınız haberlerde
+  kullanılır. 0 etkisiz demektir.
+
+- **Başlangıç puanlarına dön:** Kendi puanlarınızı siler, uygulamanın
+  başlangıç puanlarını kullanır.
+
+- **Bu kalıp benim için açık:** Kapatırsanız o türden haberler size
+  sorulmaz ve skorunuzu etkilemez.
+
 <table>
 <colgroup>
 <col style="width: 100%" />

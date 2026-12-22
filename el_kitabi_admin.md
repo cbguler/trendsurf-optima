@@ -364,7 +364,19 @@ GitHub Actions üzerinde 10 dakikada bir çalışır:
 `get_bekleyen_tespitler()` (db.py), kullanıcıya pop-up olarak
 GÖSTERİLECEK adayları şu üç şartla filtreler: şiddet=Yüksek + son 24
 saatte farklı bir kaynaktan teyit + kalıbın istatistiksel dayanağı
-olması (Admin Panel'den ayarlanır).
+olması (Abonelik > Kalıp Yönetimi'nden, yalnız yönetici ayarlar).
+
+**v2.0.7.471 (22 Aralık 2026) — Kalıp Yönetimi Abonelik sayfasında,
+puanlar kişiye özel:** Bölüm Admin Paneli'nden Abonelik sayfasına
+taşındı (`kalip_yonetimi.py`) ve tüm abonelere açıldı.
+
+- **Kişisel** (`kullanici_kalip_ayar` tablosu): kategori puanları ve
+  "Bu kalıp benim için açık" ayarı. Kaydı olmayan abone
+  `haber_kalip_etki` tablosundaki başlangıç puanlarını kullanır.
+
+- **Ortak, yalnız yönetici:** anahtar kelimeler, haber taramasını
+  durdurma, istatistiksel dayanak işareti, kalıp ekleme/silme ve
+  "Başlangıç puanı olarak kaydet".
 
 **v2.0.7.287 (10 Eylül 2026) — iki yeni davranış:**
 
