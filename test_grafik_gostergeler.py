@@ -85,5 +85,13 @@ f = candle_fig(cizgi, "T", gostergeler={"rsi": True, "macd": True, "boll": True}
 ok(f is not None and adlar(f) == ["T"], "OHLC yoksa cizgi grafigi, gosterge yok")
 for _f in (candle_fig(hacimli, "T"), candle_fig(hacimsiz, "T"), candle_fig(hacimli, "T", gostergeler={"rsi": True, "macd": True})):
     ok(_f.layout.hovermode == "x unified" and _f.layout.xaxis.hoverformat == "%d.%m.%Y", "birlesik imlec kutusu (x unified), gg.aa.yyyy")
+ok(candle_fig(hacimli, "T").layout.xaxis.rangebreaks[0].bounds == ("sat", "mon"), "hafta sonu islem yoksa eksen hafta sonunu atlar")
+_g7 = pd.date_range(end="2026-12-11", periods=300)
+_k7 = hacimli.set_axis(_g7)
+ok(not candle_fig(_k7, "T").layout.xaxis.rangebreaks, "kripto: hafta sonu mumlari gorunur")
+_d7 = _k7.copy()
+for _k in ("Open", "High", "Low"):
+    _d7.loc[_g7.dayofweek >= 5, _k] = _d7.loc[_g7.dayofweek >= 5, "Close"]
+ok(len(candle_fig(_d7, "T").layout.xaxis.rangebreaks) == 1, "doviz/maden: hafta sonu tekrar satirlari atlanir")
 print("\n%d/%d TAMAM" % (SONUC[0], sum(SONUC)))
 sys.exit(1 if SONUC[1] else 0)

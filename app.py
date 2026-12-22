@@ -2200,22 +2200,7 @@ def clickable_table(df_show, key, sel_ticker="", col_cfg=None):
 
 
 # ── v2.0.7.266 (5 Eylul 2026, Bahri'nin talebi): GRAFIK YORUMLAMA ──────────
-# Instagram tarzi sidebar denemesinden sonra planlanan, Bahri'nin kendi
-# sablonuyla verdigi ozellik. Karma yaklasim: asagidaki fonksiyon TUM
-# SAYISAL degerleri (MA20/MA50 kesisimi, destek/direnc, hacim onayi)
-# ALGORITMIK olarak hesaplar - HICBIR METIN URETMEZ. Metin uretimi
-# (dogal cumleler) AYRI bir fonksiyonda (_grafik_yorumu_uret), AI
-# anahtari VARSA Gemini ile, YOKSA sabit bir sablonla yapilir - boylece
-# ozellik st.secrets'ta GEMINI_API_KEY/GROQ_API_KEY tanimli olmasa BILE
-# calisir (daha sade ama eksiksiz bir metinle).
-#
-# v2.0.7.299 (14 Eylul 2026, O&M4, Bahri'nin talebi): tarihler artik
-# ISO ("2026-05-21") yerine Turkce ("21 Mayis 2026") formatta; ayrica
-# "Kritik Seviyeler" bolumu artik SADECE mevcut destek/direnci degil,
-# o seviye KIRILIRSA fiyatin gidebilecegi BIR SONRAKI hedefi de
-# hesapliyor (Bahri'nin verdigi ornek formata gore). Hedefler
-# UYDURULMUYOR: ya gercek bir onceki pivot (ikinci direnc/destek) ya da
-# klasik "olculu hareket" (measured move) projeksiyonu kullaniliyor.
+# Kural: sayilar algoritmik hesaplanir, metin sabit sablondan gelir; hedefler uydurulmaz (v2.0.7.299). Kod: grafik_panel.py.
 _AYLAR_TR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
              "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
 
@@ -2237,448 +2222,9 @@ def _tarih_tr(tarih) -> str:
     return f"{tarih.day} {_AYLAR_TR[tarih.month - 1]} {tarih.year}"
 
 
-def _grafik_teknik_analiz(hist: pd.DataFrame) -> dict:
-    """Bir varligin OHLCV gecmisinden teknik analiz icin gereken TUM
-    sayisal degerleri hesaplar. Yetersiz veri (20 gunden az) varsa
-    bos sozluk doner."""
-    if hist is None or hist.empty or "Close" not in hist.columns:
-        return {}
-    pr = hist["Close"].dropna()
-    if len(pr) < 20:
-        return {}
-
-    son_fiyat = float(pr.iloc[-1])
-    ma20 = pr.rolling(20).mean()
-    ma50 = pr.rolling(50).mean() if len(pr) >= 50 else None
-
-    sonuc = {
-        "son_fiyat": son_fiyat,
-        "ma20": float(ma20.iloc[-1]),
-        "ma50": float(ma50.iloc[-1]) if ma50 is not None and ma50.notna().iloc[-1] else None,
-        "donem_gun_sayisi": int((pr.index[-1] - pr.index[0]).days) if len(pr) > 1 else 0,
-    }
-
-    if ma50 is not None and ma50.notna().iloc[-1]:
-        fark_simdi = ma20.iloc[-1] - ma50.iloc[-1]
-        pencere = min(20, len(pr) - 50)
-        kesisim_turu = None
-        if pencere > 1:
-            fark_serisi = (ma20 - ma50).tail(pencere)
-            for i in range(1, len(fark_serisi)):
-                onceki, simdiki = fark_serisi.iloc[i-1], fark_serisi.iloc[i]
-                if onceki < 0 and simdiki >= 0:
-                    kesisim_turu = "golden_cross"
-                elif onceki > 0 and simdiki <= 0:
-                    kesisim_turu = "death_cross"
-        sonuc["ma20_ma50_iliski"] = "MA20_USTUNDE_MA50" if fark_simdi > 0 else "MA20_ALTINDA_MA50"
-        sonuc["son_kesisim"] = kesisim_turu
-    else:
-        sonuc["ma20_ma50_iliski"] = None
-        sonuc["son_kesisim"] = None
-
-    sonuc["fiyat_ma_ustunde"] = bool(son_fiyat > ma20.iloc[-1])
-
-    # Destek/Direnc: yerel tepe/dip tespiti (basit +/-10 gunluk pencere)
-    pencere_boyu = 10
-    highs = hist["High"] if "High" in hist.columns else pr
-    lows = hist["Low"] if "Low" in hist.columns else pr
-    tepeler, dipler = [], []
-    for i in range(pencere_boyu, len(hist) - pencere_boyu):
-        pencere_h = highs.iloc[i-pencere_boyu:i+pencere_boyu+1]
-        pencere_l = lows.iloc[i-pencere_boyu:i+pencere_boyu+1]
-        if highs.iloc[i] == pencere_h.max():
-            tepeler.append((hist.index[i], float(highs.iloc[i])))
-        if lows.iloc[i] == pencere_l.min():
-            dipler.append((hist.index[i], float(lows.iloc[i])))
-
-    ustteki_tepeler = [t for t in tepeler if t[1] > son_fiyat]
-    ana_direnc = min(ustteki_tepeler, key=lambda t: t[1]) if ustteki_tepeler else (
-        (hist.index[-1], float(highs.max())))
-    tum_tepeler_sirali = sorted(tepeler, key=lambda t: -t[1])
-    ikinci_direnc = next((t for t in tum_tepeler_sirali if t[1] > ana_direnc[1]), None)
-
-    altteki_dipler = [d for d in dipler if d[1] < son_fiyat]
-    ana_destek = max(altteki_dipler, key=lambda d: d[1]) if altteki_dipler else (
-        (hist.index[-1], float(lows.min())))
-    tum_dipler_sirali = sorted(dipler, key=lambda d: d[1])
-    ikinci_destek = next((d for d in tum_dipler_sirali if d[1] < ana_destek[1]), None)
-
-    sonuc["ana_direnc"] = {"tarih": str(ana_direnc[0].date()), "fiyat": ana_direnc[1]}
-    sonuc["ikinci_direnc"] = ({"tarih": str(ikinci_direnc[0].date()), "fiyat": ikinci_direnc[1]}
-                               if ikinci_direnc else None)
-    sonuc["ana_destek"] = {"tarih": str(ana_destek[0].date()), "fiyat": ana_destek[1]}
-    sonuc["ikinci_destek"] = ({"tarih": str(ikinci_destek[0].date()), "fiyat": ikinci_destek[1]}
-                               if ikinci_destek else None)
-
-    # v2.0.7.299: kirilim hedefleri. Once GERCEK bir sonraki pivot
-    # denenir (ikinci_direnc/ikinci_destek); yukari yonde yoksa klasik
-    # "olculu hareket" (measured move) projeksiyonu kullanilir - bu
-    # yonde HER ZAMAN direnc uzerine pozitif bir aralik eklendigi icin
-    # guvenlidir. Asagi yonde ise olculu hareket kullanilmiyor (buyuk
-    # bir araligin ana_destek'ten cikarilmasi bazen eksi/anlamsiz bir
-    # fiyat uretebiliyordu) - bunun yerine HER ZAMAN gercek, gozlenmis
-    # bir deger olan donem ici en dusuk fiyat kullaniliyor. Hicbir
-    # sayi rastgele uydurulmuyor.
-    _aralik = max(ana_direnc[1] - ana_destek[1], 0.0)
-    if ikinci_direnc is not None:
-        sonuc["yukari_kirilim_hedefi"] = {"fiyat": ikinci_direnc[1], "kaynak": "onceki_zirve"}
-    elif _aralik > 0:
-        sonuc["yukari_kirilim_hedefi"] = {"fiyat": ana_direnc[1] + _aralik, "kaynak": "olculu_hareket"}
-    else:
-        sonuc["yukari_kirilim_hedefi"] = None
-    _donem_dusuk_deger = float(pr.min())
-    if ikinci_destek is not None:
-        sonuc["asagi_kirilim_hedefi"] = {"fiyat": ikinci_destek[1], "kaynak": "onceki_dip"}
-    elif _donem_dusuk_deger < ana_destek[1]:
-        sonuc["asagi_kirilim_hedefi"] = {"fiyat": _donem_dusuk_deger, "kaynak": "donem_dusugu"}
-    else:
-        sonuc["asagi_kirilim_hedefi"] = None
-
-    def _ikili_var_mi(noktalar, tolerans=0.03):
-        if len(noktalar) < 2:
-            return None
-        for i in range(len(noktalar) - 1, 0, -1):
-            for j in range(i - 1, -1, -1):
-                p1, p2 = noktalar[i][1], noktalar[j][1]
-                if abs(p1 - p2) / max(p1, p2) < tolerans:
-                    return (noktalar[j], noktalar[i])
-        return None
-    sonuc["ikili_dip"] = _ikili_var_mi(dipler)
-    sonuc["ikili_tepe"] = _ikili_var_mi(tepeler)
-
-    if "Volume" in hist.columns and hist["Volume"].fillna(0).sum() > 0:
-        vol = hist["Volume"].fillna(0)
-        vol_ort20 = vol.rolling(20).mean()
-        sonuc["hacim_guncel_ort20_orani"] = (
-            float(vol.iloc[-1] / vol_ort20.iloc[-1]) if vol_ort20.iloc[-1] > 0 else None)
-        sonuc["hacim_var"] = True
-    else:
-        sonuc["hacim_var"] = False
-        sonuc["hacim_guncel_ort20_orani"] = None
-
-    sonuc["donem_en_dusuk"] = {"tarih": str(pr.idxmin().date()), "fiyat": float(pr.min())}
-    sonuc["donem_en_yuksek"] = {"tarih": str(pr.idxmax().date()), "fiyat": float(pr.max())}
-    return sonuc
-
-
-def _grafik_yorumu_sablon(t: dict, ticker: str, birim: str = "TL") -> str:
-    """AI KULLANILAMADIGINDA (anahtar yok veya AI hatasi) devreye giren,
-    SABIT ama EKSIKSIZ sablon.
-
-    v2.0.7.299 (14 Eylul 2026, O&M4, Bahri'nin talebi): format tamamen
-    Bahri'nin verdigi ornege gore yeniden yazildi - genel bir giris
-    paragrafi, "{TICKER} {N} Gunluk Grafik Analizi" basligi, 4 maddelik
-    yapisal ozet (Trend/Ortalamalar/Hacim/Son Durum), ve en onemlisi
-    "Kritik Seviyeler ve Fiyat Hedefleri" artik bir TABLO - her seviyenin
-    KIRILMASI durumunda fiyatin nereye gidebilecegini de gosteriyor.
-    Tarihler artik Turkce ("21 Mayıs 2026")."""
-    def _f(x):
-        return fmt_tr(x, 2 if x < 1000 else 0)
-
-    yon_yukselen = t["fiyat_ma_ustunde"]
-    trend_kelime = "Yükselen Trend" if yon_yukselen else "Düşen Trend"
-    donem_gun = t.get("donem_gun_sayisi") or 90
-
-    # ── Genel giris paragrafi (sabit, egitici baglam) ──────────────
-    giris = (
-        "Teknik analizde kritik destek veya direnç seviyelerinin aşılması "
-        "durumunda fiyatın izleyebileceği potansiyel hedef noktalarını "
-        "belirlemek analizin temel unsurlarından biridir. Direnç "
-        "kırılımlarında formasyon hedefleri, geçmiş zirveler veya ölçülü "
-        "hareket (measured move) projeksiyonları yukarı yönlü hedef "
-        "oluştururken; destek kırılımlarında ise alt hareketli ortalamalar "
-        "ve önceki dip seviyeleri aşağı yönlü hedef olarak takip edilir."
-    )
-
-    baslik = f"**{ticker} {donem_gun} Günlük Grafik Analizi**"
-
-    # ── Madde 1: Trend Yapısı ───────────────────────────────────────
-    if yon_yukselen:
-        trend_madde = (
-            f"**Trend Yapısı ({trend_kelime}):** {t['donem_en_dusuk']['tarih_tr']} tarihli "
-            f"~{_f(t['donem_en_dusuk']['fiyat'])} {birim} dip seviyesinden itibaren yükseliş "
-            f"kazanan {ticker}, {t['donem_en_yuksek']['tarih_tr']} tarihinde ~"
-            f"{_f(t['donem_en_yuksek']['fiyat'])} {birim} seviyesine kadar ivme kazanmıştır; "
-            f"güncel fiyat ~{_f(t['son_fiyat'])} {birim}."
-        )
-    else:
-        trend_madde = (
-            f"**Trend Yapısı ({trend_kelime}):** {t['donem_en_yuksek']['tarih_tr']} tarihli "
-            f"~{_f(t['donem_en_yuksek']['fiyat'])} {birim} zirve seviyesinden itibaren gerileyen "
-            f"{ticker}, {t['donem_en_dusuk']['tarih_tr']} tarihinde ~"
-            f"{_f(t['donem_en_dusuk']['fiyat'])} {birim} seviyesine kadar düşüş kaydetmiştir; "
-            f"güncel fiyat ~{_f(t['son_fiyat'])} {birim}."
-        )
-
-    # ── Madde 2: Hareketli Ortalamalar ──────────────────────────────
-    if t.get("ma50") is not None:
-        iliski = "üzerinde" if t["ma20_ma50_iliski"] == "MA20_USTUNDE_MA50" else "altında"
-        kesisim_metni = ""
-        if t.get("son_kesisim") == "golden_cross":
-            kesisim_metni = " Kısa süre önce MA20, MA50'yi yukarı kesmiştir (Golden Cross)."
-        elif t.get("son_kesisim") == "death_cross":
-            kesisim_metni = " Kısa süre önce MA20, MA50'yi aşağı kesmiştir (Death Cross)."
-        konum = ("üzerinde seyretmesi yükseliş trendinin gücünü göstermektedir" if yon_yukselen
-                 else "altında seyretmesi düşüş trendinin baskısını göstermektedir")
-        ma_madde = (
-            f"**Hareketli Ortalamalar (MA20 & MA50):** Kısa vadeli MA20 (~{_f(t['ma20'])} {birim}) "
-            f"ile orta vadeli MA50 (~{_f(t['ma50'])} {birim}), MA20'nin MA50'nin {iliski} "
-            f"seyretmesiyle {trend_kelime.lower()}i teyit etmektedir.{kesisim_metni} "
-            f"Fiyatın ortalamaların {konum}."
-        )
-    else:
-        ma_madde = (
-            f"**Hareketli Ortalamalar (MA20):** ~{_f(t['ma20'])} {birim} seviyesindeki MA20'nin "
-            f"{'üzerinde' if yon_yukselen else 'altında'} seyreden fiyat, MA50 için yeterli geçmiş "
-            f"veri bulunmadığından sadece MA20 ile değerlendirilmiştir."
-        )
-
-    # ── Madde 3: Hacim Analizi ───────────────────────────────────────
-    if t.get("hacim_var") and t.get("hacim_guncel_ort20_orani"):
-        oran = t["hacim_guncel_ort20_orani"]
-        if oran > 1.2:
-            hacim_madde = (
-                f"**Hacim Analizi:** Güncel hacim, 20 günlük ortalamanın {oran:.1f} katı - "
-                f"bu, mevcut fiyat hareketinin hacimle desteklendiğine ve olası bir kırılımın "
-                f"güvenilirliğinin arttığına işaret etmektedir."
-            )
-        else:
-            hacim_madde = (
-                f"**Hacim Analizi:** Güncel hacim, 20 günlük ortalamanın {oran:.1f} katı - "
-                f"ortalama seviyede seyretmekte, belirgin bir hacim onayı henüz oluşmamıştır."
-            )
-    else:
-        hacim_madde = "**Hacim Analizi:** Bu varlık için hacim verisi bulunmuyor."
-
-    # ── Madde 4: Formasyon / Son Durum ──────────────────────────────
-    formasyon_cumle = ""
-    if t.get("ikili_dip"):
-        (t1, p1), (t2, p2) = t["ikili_dip"]
-        formasyon_cumle = (f" Ayrıca {_tarih_tr(t1)} - {_tarih_tr(t2)} aralığında "
-                            f"~{_f((p1+p2)/2)} {birim} seviyesinde bir İkili Dip "
-                            f"(Double Bottom) formasyonu görülmektedir.")
-    elif t.get("ikili_tepe"):
-        (t1, p1), (t2, p2) = t["ikili_tepe"]
-        formasyon_cumle = (f" Ayrıca {_tarih_tr(t1)} - {_tarih_tr(t2)} aralığında "
-                            f"~{_f((p1+p2)/2)} {birim} seviyesinde bir İkili Tepe "
-                            f"(Double Top) formasyonu görülmektedir.")
-    son_durum_madde = (
-        f"**Son Durum:** Fiyat şu anda ~{_f(t['son_fiyat'])} {birim} seviyesinde, "
-        f"ana direnç ~{_f(t['ana_direnc']['fiyat'])} {birim} ile ana destek "
-        f"~{_f(t['ana_destek']['fiyat'])} {birim} arasında hareket etmektedir."
-        f"{formasyon_cumle}"
-    )
-
-    # ── Kritik Seviyeler ve Fiyat Hedefleri (TABLO) ─────────────────
-    def _ilk_harf_buyuk(s: str) -> str:
-        """s.capitalize() KULLANMA - o TUM string'i kucuk harfe cevirip
-        sadece ilk harfi buyutur, icindeki 'TL'/'MA20' gibi kisaltmalari
-        bozar ('tl' olur). Bu sadece ILK karakteri buyutur, gerisine
-        dokunmaz."""
-        return s[:1].upper() + s[1:] if s else s
-
-    def _hedef_kaynagi_cumle(hedef):
-        if not hedef:
-            return "Bu seviyenin ötesinde belirgin bir geçmiş referans yok."
-        if hedef["kaynak"] == "onceki_zirve":
-            return f"fiyatın bir sonraki hedefi ~{_f(hedef['fiyat'])} {birim} önceki zirve olur."
-        if hedef["kaynak"] == "onceki_dip":
-            return f"fiyatın bir sonraki hedefi ~{_f(hedef['fiyat'])} {birim} önceki dip olur."
-        if hedef["kaynak"] == "donem_dusugu":
-            return f"fiyatın bir sonraki hedefi dönem içindeki en düşük seviye olan ~{_f(hedef['fiyat'])} {birim} olur."
-        return (f"ölçülü hareket (measured move) projeksiyonuna göre fiyatın "
-                f"~{_f(hedef['fiyat'])} {birim} seviyesine yönelmesi beklenir.")
-
-    direnc_hedef_cumle = _hedef_kaynagi_cumle(t.get("yukari_kirilim_hedefi"))
-    destek_hedef_cumle = _hedef_kaynagi_cumle(t.get("asagi_kirilim_hedefi"))
-
-    ma20_str = f"~{_f(t['ma20'])} {birim} (MA20)"
-    if yon_yukselen:
-        kisa_vadeli_satir = (
-            f"| Kısa Vadeli Destek | {ma20_str} | Fiyatın bu seviyenin altına sarkması "
-            f"durumunda düşüş onayı alınır ve fiyat ilk olarak ana destek seviyesine "
-            f"çekilebilir. |"
-        )
-    else:
-        kisa_vadeli_satir = (
-            f"| Kısa Vadeli Direnç | {ma20_str} | Fiyatın bu seviyeyi hacimli aşması "
-            f"durumunda toparlanma onayı alınır ve fiyat ilk olarak ana direnç "
-            f"seviyesine yönelebilir. |"
-        )
-
-    if t.get("ma50") is not None:
-        ana_alt_str = f"~{_f(t['ma50'])} {birim} (MA50)"
-        ana_alt_var = True
-    elif yon_yukselen:
-        ana_alt_str = f"~{_f(t['ana_destek']['fiyat'])} {birim} ({t['ana_destek']['tarih_tr']})"
-        ana_alt_var = True
-    elif t.get("ikinci_direnc"):
-        # MA50 yok VE dusen trend: "ana_destek" (bir dip) buraya asla
-        # konmaz - o bir direnc degil. Onun yerine GERCEK ikinci bir
-        # direnc varsa o kullanilir.
-        ana_alt_str = f"~{_f(t['ikinci_direnc']['fiyat'])} {birim} ({t['ikinci_direnc']['tarih_tr']})"
-        ana_alt_var = True
-    else:
-        ana_alt_str = ""
-        ana_alt_var = False
-    if yon_yukselen:
-        ana_alt_satir = (
-            f"| Ana Destek | {ana_alt_str} | Kısa vadeli destek kırılırsa ana hedef ve "
-            f"karar noktası bu seviyedir. {_ilk_harf_buyuk(destek_hedef_cumle)} Bu seviyenin de "
-            f"kırılması trendin tamamen tersine döndüğüne işaret eder. |"
-        )
-    elif ana_alt_var:
-        ana_alt_satir = (
-            f"| Ana Direnç (2.) | {ana_alt_str} | Kısa vadeli direnç aşılırsa ana hedef "
-            f"ve karar noktası bu seviyedir. Bu seviyenin de aşılması trendin tamamen "
-            f"tersine döndüğüne işaret eder. |"
-        )
-    else:
-        ana_alt_satir = (
-            "| Ana Direnç (2.) | Yeterli veri yok | MA50 hesaplanamayacak kadar kısa "
-            "geçmiş ve ikinci bir direnç noktası bulunamadı. |"
-        )
-
-    tablo = (
-        "**Kritik Seviyeler ve Fiyat Hedefleri**\n\n"
-        "| Seviye Tipi | Fiyat Noktası | Kırılım Durumunda İzlenecek Hedefler |\n"
-        "|---|---|---|\n"
-        f"| Ana Direnç | ~{_f(t['ana_direnc']['fiyat'])} {birim} "
-        f"({t['ana_direnc']['tarih_tr']}) | Bu seviye yukarı yönlü hacimli kırılırsa, "
-        f"{direnc_hedef_cumle} |\n"
-        f"{kisa_vadeli_satir}\n"
-        f"{ana_alt_satir}"
-    )
-
-    return (
-        f"{giris}\n\n{baslik}\n\n"
-        f"- {trend_madde}\n"
-        f"- {ma_madde}\n"
-        f"- {hacim_madde}\n"
-        f"- {son_durum_madde}\n\n"
-        f"{tablo}\n\n"
-        f"Grafikteki mevcut görünüm, fiyatın {'ana destek' if yon_yukselen else 'ana direnç'} "
-        f"seviyesine olan mesafesini ve {'ana direnç' if yon_yukselen else 'ana destek'} "
-        f"seviyesini sınama ihtimalini takip etmeyi gerektirmektedir.\n\n"
-        f"*Bu otomatik bir teknik özet olup yatırım tavsiyesi değildir. "
-        f"Doğrudan alım/satım yerine belirtilen seviyelerin hacimli kırılımını veya "
-        f"seviyeye geri çekilmeyi beklemek riski azaltan bir yaklaşımdır.*"
-    )
-
-
-def _grafik_yorum_hist_sec(hist_5y: pd.DataFrame, zoom_araligi: dict, nominal_gun: int):
-    """v2.0.7.301 (Bahri'nin talebi - "grafiği açtığım tarih aralığına
-    göre yorum yapılmalı"): kullanıcı grafiği fare tekerlegiyle
-    zumlamışsa (zoom_araligi dolu), 'Grafiği Yorumla' O ARALIĞI analiz
-    eder - nominal Periyot seçimi DEĞİL. Zumlanmamışsa (None - JS
-    köprüsü henüz veri göndermedi ya da başarısız oldu) davranış
-    ESKİSİ GİBİ kalır: tam 5 yıllık veriden nominal_gun kadar geriye
-    gidilir. Dönüş: (kullanılacak_hist, o araliktaki_gun_sayisi)."""
-    if zoom_araligi and zoom_araligi.get("baslangic") and zoom_araligi.get("bitis"):
-        try:
-            dilim = hist_5y.loc[zoom_araligi["baslangic"]:zoom_araligi["bitis"]]
-            if not dilim.empty and len(dilim) >= 5:
-                return dilim, int(zoom_araligi.get("gun") or nominal_gun)
-        except Exception:
-            pass
-    return hist_5y, nominal_gun
-
-
-def _grafik_yorumu_uret(hist: pd.DataFrame, ticker: str, kategori: str, birim: str = "TL",
-                         nominal_gun: int = None) -> str:
-    """Ana giris noktasi: once sayisal analiz hesaplanir (algoritma),
-    sonra elde varsa Gemini ile dogal cumleler uretilir, YOKSA/hata
-    olursa sabit sablona (_grafik_yorumu_sablon) dusulur - ozellik
-    HER DURUMDA calisir, sadece metin kalitesi degisir.
-
-    v2.0.7.300 (14 Eylul 2026, O&M4, Bahri'nin bulgusu - "grafik 90 gun
-    diyor, analiz 132 gun diyor, celiskili"): KOK NEDEN - grafigin
-    kendisi (v2.0.7.275'ten beri, BILEREK) her zaman 5 yillik veri
-    cekip ekranda sadece SON N TAKVIM GUNUNU gosteriyor (varsayilan_gun);
-    ama 'Grafigi Yorumla' fonksiyonuna giden 'hist' AYRI bir cagriyla
-    (enrich() icinde get_hist(..., "3mo")) geliyor - "3mo" borsapy/
-    yfinance'ta ~90 ISLEM GUNU demek, bu da haftasonu/tatiller yuzunden
-    ~130+ TAKVIM GUNUNE yayiliyor. Iki sayi da DOGRU ama FARKLI seyi
-    olcuyor (gorunen takvim penceresi vs cekilen islem gunu sayisi).
-    COZUM: metnin basligindaki gun sayisi artik HESAPLANMIYOR, cagiran
-    yerden (Periyot secimine karsilik gelen NOMINAL deger, _PERIYOT_GUN_MAP)
-    aliniyor - boylece grafikle HER ZAMAN aynı sayiyi gosterir."""
-    t = _grafik_teknik_analiz(hist)
-    if not t:
-        return "Bu varlık için yeterli geçmiş veri bulunmuyor (en az 20 günlük veri gerekir)."
-    if nominal_gun:
-        t["donem_gun_sayisi"] = int(nominal_gun)
-
-    # v2.0.7.299: tum ISO tarihleri Turkce formata cevirip t'ye ekliyoruz -
-    # hem sablon hem Gemini prompt'u tek noktadan Turkce tarih kullansin.
-    for _alan in ("ana_direnc", "ikinci_direnc", "ana_destek", "ikinci_destek",
-                  "donem_en_dusuk", "donem_en_yuksek"):
-        if t.get(_alan):
-            t[_alan]["tarih_tr"] = _tarih_tr(t[_alan]["tarih"])
-
-    api_key = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
-    if not api_key:
-        return _grafik_yorumu_sablon(t, ticker, birim)
-
-    try:
-        import requests, json as _json
-        prompt = f"""Sen bir teknik analiz asistanisin. Asagidaki HESAPLANMIS sayisal
-verileri kullanarak, ASAGIDAKI FORMATI BIREBIR izleyen, Turkce, gorece
-detayli bir teknik analiz metni yaz. SAYILARI UYDURMA - sadece verilenleri
-kullan. TUM TARIHLERI Turkce formatta yaz (orn. "21 Mayıs 2026"), ISO
-formatta ("2026-05-21") YAZMA - asagida verilen "_tr" ekli alanlari kullan.
-
-Varlik: {ticker} ({kategori})
-Donem: {t.get('donem_gun_sayisi')} gun
-Guncel fiyat: {t['son_fiyat']:.2f} {birim}
-Donem en dusugu: {t['donem_en_dusuk']['fiyat']:.2f} {birim} ({t['donem_en_dusuk']['tarih_tr']})
-Donem en yuksegi: {t['donem_en_yuksek']['fiyat']:.2f} {birim} ({t['donem_en_yuksek']['tarih_tr']})
-MA20: {t.get('ma20')}, MA50: {t.get('ma50')}
-MA20/MA50 iliskisi: {t.get('ma20_ma50_iliski')}, son kesisim: {t.get('son_kesisim')}
-Fiyat MA20 ustunde mi: {t.get('fiyat_ma_ustunde')}
-Ana direnc: {t['ana_direnc']}
-Ikinci direnc: {t.get('ikinci_direnc')}
-Ana destek: {t['ana_destek']}
-Ikinci destek: {t.get('ikinci_destek')}
-Yukari kirilim hedefi (direnc asilirsa): {t.get('yukari_kirilim_hedefi')}
-Asagi kirilim hedefi (destek kirilirsa): {t.get('asagi_kirilim_hedefi')}
-Ikili dip var mi: {t.get('ikili_dip') is not None}
-Ikili tepe var mi: {t.get('ikili_tepe') is not None}
-Hacim guncel/ort20 orani: {t.get('hacim_guncel_ort20_orani')}
-
-Format (Markdown, BIREBIR bu yapida):
-Once, teknik analizde kirilim sonrasi hedef belirlemenin onemini anlatan
-1 genel giris paragrafi.
-
-**{ticker} {{donem}} Gunluk Grafik Analizi**
-
-- **Trend Yapısı (...):** ...
-- **Hareketli Ortalamalar (MA20 & MA50):** ...
-- **Hacim Analizi:** ...
-- **Son Durum:** ...
-
-**Kritik Seviyeler ve Fiyat Hedefleri**
-
-| Seviye Tipi | Fiyat Noktası | Kırılım Durumunda İzlenecek Hedefler |
-|---|---|---|
-| Ana Direnç | ... | Kırılırsa gidebilecegi hedef (verilen yukari_kirilim_hedefi'ni kullan) |
-| Kısa Vadeli Destek/Direnç (MA20) | ... | ... |
-| Ana Destek/Direnç (MA50 varsa, yoksa ikinci destek/direnc) | ... | (verilen asagi_kirilim_hedefi'ni kullan) |
-
-Sonda 1 kapanis cumlesi (mevcut durumun hangi seviyeleri sinadigi), ardindan
-ayri bir satirda italik: "Bu otomatik bir teknik özet olup yatırım tavsiyesi
-değildir." ifadesini mutlaka ekle. En fazla 280 kelime."""
-        url = ("https://generativelanguage.googleapis.com/v1beta/models/"
-               "gemini-2.5-flash:generateContent")
-        resp = requests.post(
-            url, headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-            json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=20)
-        resp.raise_for_status()
-        metin = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
-        return metin
-    except Exception as e:
-        print(f"[app] Grafik yorumu AI hatasi (sablona dusuluyor): {type(e).__name__}: {e}")
-        return _grafik_yorumu_sablon(t, ticker, birim)
+# v2.0.7.472 (22 Aralık 2026, Bahri: "AV'de yaptığımız Grafiği Yorumla bölümündeki değerlendirmelerin aynısını TV'de de
+# görmek istiyorum"): analiz, metin, yöntemler ve çizim grafik_panel.py + grafik_yorum/yontem/metin/cizim.py'de.
+import grafik_panel as _GP
 
 
 @st.cache_resource(show_spinner=False)
@@ -2963,6 +2509,12 @@ def candle_fig(hist, ticker, varsayilan_gun=90, gostergeler=None):
     # v2.0.7.460 (Bahri'nin talebi - Almanya grafigindeki gibi): imlec nereye gelirse gelsin (fiyat, hacim, RSI, MACD)
     # ayni gune ait dikey cizgi ve TUM serilerin degerlerini gosteren tek kutu.
     fig.update_xaxes(hoverformat="%d.%m.%Y")
+    # v2.0.7.472: hafta sonu işlem görmeyen varlıkta eksen hafta sonunu atlar (Almanya grafiğindeki gibi); yoksa mum sırasına göre
+    # hesaplanan trend çizgileri her hafta sonunda kırık görünüyordu. Hafta sonu gerçek hareketi olan (kripto) varlıkta atlanmaz;
+    # döviz/madende hafta sonu satırları cuma fiyatının tekrarıdır (en yüksek = en düşük).
+    _hs = hist[pd.DatetimeIndex(hist.index).dayofweek >= 5].tail(60)
+    if _hs.empty or not {"High", "Low"} <= set(hist.columns) or float((_hs["High"] > _hs["Low"]).mean()) < 0.5:
+        fig.update_xaxes(rangebreaks=[dict(bounds=["sat", "mon"])])
     fig.update_layout(hovermode="x unified", hoverlabel=dict(namelength=-1))
     return fig
 
@@ -3038,7 +2590,7 @@ def _hist_canli_ile_tamamla(hist, canli_fiyat, kategori: str = ""):
         return hist
 
 
-def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, gostergeler_goster: bool = True):
+def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, gostergeler_goster: bool = True, cizim=None):
     """candle_fig()'i kullanarak figuru olusturur, SONRA onu ham
     st.plotly_chart YERINE ozel bir HTML+JS sarmalayicisi ile gosterir.
 
@@ -3097,7 +2649,11 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, 
 
     Donus degeri: (fig, zoom_araligi). zoom_araligi ya None (henuz
     zumlenmedi/JS basarisiz oldu) ya da {"baslangic":"YYYY-MM-DD",
-    "bitis":"YYYY-MM-DD","gun":int} sozlugu."""
+    "bitis":"YYYY-MM-DD","gun":int} sozlugu.
+
+    v2.0.7.472: cizim(zoom_araligi) -> Plotly izleri (dict listesi). Figurden AYRI katman olarak bilesene arguman
+    verilir (HTML ozetine girmez): cizim degisince iframe yeniden yuklenmez, yakinlastirma bozulmaz. Katman varken son
+    mumun saginda etiket boslugu acilir (ekPay); bu bosluk bildirilen araliga katilmaz."""
     # v2.0.7.460 (12 Aralik 2026, Bahri'nin talebi): Almanya surumundeki gibi gosterge secimi
     # (MA20/MA50, Bollinger, RSI paneli, MACD paneli). Varsayilan: yalniz MA (eski gorunum).
     _gst = None
@@ -3224,6 +2780,31 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, 
             seriler.push({{ek: ek, x: xs.map(function (v) {{ return new Date(v).getTime(); }}), ys: ys, bar: tr.type === 'bar'}});
         }}
 
+        // v2.0.7.472: Grafigi Yorumla cizimleri - figurden ayri katman (Streamlit render mesajiyla gelir)
+        var katman = [], sonCizim = "[]", ekPay = 0;
+        function xYaz(b, z) {{      // gorunen aralik + (cizim varsa) etiketler icin sagda bosluk
+            var oran = Math.min(0.35, 140 / Math.max((chartDiv.clientWidth || 900) - 70, 100));
+            ekPay = katman.length && z >= SON_TARIH_MS - 86400000 ? (z - b) * oran / (1 - oran) : 0;
+            return [new Date(b).toISOString(), new Date(z + ekPay).toISOString()];
+        }}
+        function xOku() {{          // bosluk haric gorunen aralik (ms)
+            var xr = chartDiv.layout.xaxis.range;
+            return xr ? [new Date(xr[0]).getTime(), new Date(xr[1]).getTime() - ekPay] : null;
+        }}
+        function katmanGuncelle(metin) {{
+            if (metin === sonCizim) return;
+            var x = xOku(); if (!x) return;
+            sonCizim = metin; katman = JSON.parse(metin);
+            var ly = chartDiv.layout;
+            if (ly.legend) ly.legend.entrywidth = katman.length ? 165 : 120;
+            icGuncelleme = true;
+            Plotly.react(chartDiv, figData.data.concat(katman), ly).then(function () {{
+                var g = gorunenYAraligiHesapla(x[0], x[1]);
+                g['xaxis.range'] = xYaz(x[0], x[1]);
+                return Plotly.relayout(chartDiv, g);
+            }}).then(function () {{ icGuncelleme = false; }}, function () {{ icGuncelleme = false; }});
+        }}
+
         function gorunenYAraligiHesapla(baslangicMs, bitisMs) {{
             var m = {{}};
             seriler.forEach(function (sr) {{
@@ -3244,6 +2825,17 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, 
             Object.keys(m).forEach(function (ek) {{
                 var r = m[ek]; if (r.lo === null) return;
                 var lo = r.lo, hi = r.hi;
+                if (ek === 'yaxis' && katman.length) {{   // yakindaki cizim seviyeleri gorunsun: eksen her yonde en cok %20 genisler
+                    var h = hi - lo, u = hi + 0.2 * h, a = lo - 0.2 * h;
+                    katman.forEach(function (tr) {{
+                        for (var q = 0; q < tr.y.length; q++) {{
+                            var gx = new Date(tr.x[q]).getTime(), gy = tr.y[q];
+                            if (gx < baslangicMs || gx > bitisMs) continue;
+                            if (gy > r.hi && gy <= u) hi = Math.max(hi, gy);
+                            if (gy < r.lo && gy >= a) lo = Math.min(lo, gy);
+                        }}
+                    }});
+                }}
                 if (r.bar) {{ lo = Math.min(lo, 0); hi = Math.max(hi, 0); }}
                 var pay = (hi - lo) * 0.05 || Math.abs(hi) * 0.01 || 1;
                 var fiyatEkseni = (ek === 'yaxis');
@@ -3258,12 +2850,15 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, 
         // bildiren fonksiyon - DEBOUNCE'lu (600ms) cagriliyor, HER
         // tekerlek hareketinde degil (yoksa her hareket bir Streamlit
         // rerun'u tetikler, zumu kesintiye ugratirdi).
-        var _zoomGonderZamanlayici = null;
+        var _zoomGonderZamanlayici = null, _sonGonderilen = "";
         function zoomDegeriGonder() {{
-            var xr = chartDiv.layout.xaxis.range;
+            var xr = xOku();
             if (!xr) return;
             var b = new Date(xr[0]), s = new Date(xr[1]);
             var gunSayisi = Math.round((s - b) / (24*60*60*1000));
+            var _imza = b.toISOString().slice(0, 10) + s.toISOString().slice(0, 10);
+            if (_imza === _sonGonderilen) return;      // aralik degismedi (yalniz cizim yenilendi): gereksiz rerun yok
+            _sonGonderilen = _imza;
             setComponentValue({{
                 baslangic: b.toISOString().slice(0, 10),
                 bitis: s.toISOString().slice(0, 10),
@@ -3272,7 +2867,7 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, 
         }}
 
         function tarihEtiketiGuncelle() {{
-            var xr = chartDiv.layout.xaxis.range;
+            var xr = xOku();
             if (!xr) return;
             var b = new Date(xr[0]), s = new Date(xr[1]);
             var gunSayisi = Math.round((s - b) / (24*60*60*1000));
@@ -3287,12 +2882,12 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, 
 
         var icGuncelleme = false;
         figData.layout.dragmode = 'pan';   // v2.0.7.460: surukleyerek kaydirma (DE grafigindeki gibi)
-        Plotly.newPlot(chartDiv, figData.data, figData.layout,
+        var cizildi = Plotly.newPlot(chartDiv, figData.data, figData.layout,
             {{responsive: true, scrollZoom: false, displaylogo: false}}).then(function () {{
             var xr0 = chartDiv.layout.xaxis.range;
             if (xr0) {{
                 icGuncelleme = true;
-                Plotly.relayout(chartDiv, gorunenYAraligiHesapla(new Date(xr0[0]).getTime(), new Date(xr0[1]).getTime()))
+                return Plotly.relayout(chartDiv, gorunenYAraligiHesapla(new Date(xr0[0]).getTime(), new Date(xr0[1]).getTime()))
                     .then(function () {{ icGuncelleme = false; }}, function () {{ icGuncelleme = false; }});
             }}
         }});
@@ -3301,12 +2896,12 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, 
         chartDiv.on('plotly_relayout', function (e) {{
             if (!icGuncelleme && e && e['xaxis.range[0]'] !== undefined && e['xaxis.range[1]'] !== undefined) {{
                 // kullanici surukledi/kaydirdi: sinirlar icinde tut, Y eksenlerini gorunen araliga gore yeniden olcekle
-                var b = new Date(e['xaxis.range[0]']).getTime(), z = new Date(e['xaxis.range[1]']).getTime(), w = z - b;
+                var b = new Date(e['xaxis.range[0]']).getTime(), z = new Date(e['xaxis.range[1]']).getTime() - ekPay, w = z - b;
                 if (b < TAM_BASLANGIC_MS) {{ b = TAM_BASLANGIC_MS; z = b + w; }}
                 if (z > SON_TARIH_MS) {{ z = SON_TARIH_MS; b = z - w; }}
                 mevcutPencereMsTakip = w;
                 var g2 = gorunenYAraligiHesapla(b, z);
-                g2['xaxis.range'] = [new Date(b).toISOString(), new Date(z).toISOString()];
+                g2['xaxis.range'] = xYaz(b, z);
                 icGuncelleme = true;
                 Plotly.relayout(chartDiv, g2).then(function () {{ icGuncelleme = false; }}, function () {{ icGuncelleme = false; }});
             }}
@@ -3329,11 +2924,11 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, 
             yeniPencereMs = Math.max(MIN_PENCERE_MS, Math.min(TAM_PENCERE_MS, yeniPencereMs));
             mevcutPencereMsTakip = yeniPencereMs;  // ESZAMANLI guncelle
 
-            var _bitisMs = Math.min(new Date(chartDiv.layout.xaxis.range[1]).getTime(), SON_TARIH_MS);
+            var _bitisMs = Math.min(xOku()[1], SON_TARIH_MS);
             var yeniBaslangicMs = _bitisMs - yeniPencereMs;
             if (yeniBaslangicMs < TAM_BASLANGIC_MS) {{ yeniBaslangicMs = TAM_BASLANGIC_MS; _bitisMs = Math.min(SON_TARIH_MS, yeniBaslangicMs + yeniPencereMs); }}
             var _guncelleme = gorunenYAraligiHesapla(yeniBaslangicMs, _bitisMs);
-            _guncelleme['xaxis.range'] = [new Date(yeniBaslangicMs).toISOString(), new Date(_bitisMs).toISOString()];
+            _guncelleme['xaxis.range'] = xYaz(yeniBaslangicMs, _bitisMs);
             icGuncelleme = true;
             Plotly.relayout(chartDiv, _guncelleme).then(function () {{ icGuncelleme = false; }}, function () {{ icGuncelleme = false; }});
         }}, {{passive: false}});
@@ -3342,8 +2937,14 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, 
         // Gercek yukseklik onceden bilindigi (Python tarafinda
         // hesaplandigi) icin dinamik olcum yerine SABIT deger
         // gonderiliyor - eski components.html(height=...) ile AYNI.
+        window.addEventListener("message", function (ev) {{
+            if (ev.data && ev.data.type === "streamlit:render" && ev.data.args) {{
+                var metin = ev.data.args.cizim_json || "[]";
+                cizildi.then(function () {{ katmanGuncelle(metin); }});
+            }}
+        }});
         sendMessageToStreamlit("streamlit:componentReady", {{apiVersion: 1}});
-        sendMessageToStreamlit("streamlit:setFrameHeight", {{height: {_yukseklik + 35}}});
+        sendMessageToStreamlit("streamlit:setFrameHeight", {{height: {_yukseklik + 44}}});
     }})();
     </script>
     """
@@ -3376,7 +2977,10 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, 
     except Exception:
         pass
     _bilesen = components.declare_component(f"tso_zoom_{_dizin_adi}", path=_bilesen_dizin)
-    _zoom_araligi = _bilesen(default=None, key=f"zoom_state_{_guvenli_anahtar}_{_ozet}")
+    _durum_key = f"zoom_state_{_guvenli_anahtar}_{_ozet}"
+    import json as _json_cz
+    _katman = cizim(st.session_state.get(_durum_key)) if cizim else []
+    _zoom_araligi = _bilesen(cizim_json=_json_cz.dumps(_katman), default=None, key=_durum_key)
     return fig, _zoom_araligi
 
 
@@ -7449,27 +7053,9 @@ if page=="Ana Sayfa":
                     # tutulan) ile tamamlanip en guncel gunu/ani yansitir.
                     _hist_sel_ana = _hist_canli_ile_tamamla(_hist_sel_ana, sel_row_ana.get("Son_Fiyat"), cat_ana)
                     _hist_sel_ana = _fon_akisi_ekle(_hist_sel_ana, sel_row_ana)   # v2.0.7.442
-                    _fig_ana, _zoom_ana = render_candle_interactive(
-                        _hist_sel_ana, sel_ana, key=f"ana_{sel_ana}",
-                        varsayilan_gun=_PERIYOT_GUN_MAP.get(period_val, 90))
-
-                    # v2.0.7.274 (8 Eylul 2026, Bahri'nin talebi):
-                    # "Grafigi Yorumla" Ana Sayfa'nin Butce Optimizasyonu
-                    # tablosundaki varliklarin detay grafigine de eklendi
-                    # (BIST/TEFAS/Kripto/vb. ve Portfoyum'de zaten vardi).
-                    _grafik_yorum_key_ana = f"_grafik_yorum_ac_ana_{sel_ana}"
-                    if st.button("Grafiği Yorumla", key=f"grafik_yorum_btn_ana_{sel_ana}"):
-                        st.session_state[_grafik_yorum_key_ana] = not st.session_state.get(_grafik_yorum_key_ana, False)
-                    if st.session_state.get(_grafik_yorum_key_ana):
-                        with st.spinner("Grafik analiz ediliyor..."):
-                            # v2.0.7.301: zumlanmis araligi varsa ONU
-                            # analiz et, yoksa eskisi gibi nominal Periyot.
-                            _yorum_hist_ana, _yorum_gun_ana = _grafik_yorum_hist_sec(
-                                _hist_sel_ana, _zoom_ana, _PERIYOT_GUN_MAP.get(period_val, 90))
-                            _yorum_metni_ana = _grafik_yorumu_uret(
-                                _yorum_hist_ana, sel_ana, str(sel_row_ana.get("Kategori", "")),
-                                nominal_gun=_yorum_gun_ana)
-                        st.markdown(_yorum_metni_ana)
+                    # v2.0.7.274/472: grafik + "Grafiği Yorumla" (grafik_panel.py; üç sayfada aynı)
+                    _GP.goster(render_candle_interactive, _hist_sel_ana, sel_ana, str(sel_row_ana.get("Kategori", "")),
+                               key=f"ana_{sel_ana}", varsayilan_gun=_PERIYOT_GUN_MAP.get(period_val, 90))
                 else:
                     st.warning(f"{sel_ana} icin gecmis fiyat verisi yuklenemedi.")
 
@@ -8552,28 +8138,9 @@ elif page=="Portföyüm":
                     _hist_sel_pf = _d["hist"]
                 _hist_sel_pf = _hist_canli_ile_tamamla(_hist_sel_pf, _sr.get("Son_Fiyat"), str(_sr.get("Kategori","")))
                 _hist_sel_pf = _fon_akisi_ekle(_hist_sel_pf, _sr)   # v2.0.7.442
-                _fig_pf, _zoom_pf = render_candle_interactive(
-                    _hist_sel_pf, _sel_tkr, key=f"pf_{_sel_tkr}",
-                    varsayilan_gun=_PERIYOT_GUN_MAP.get(_pm2[_pl], 90))
-
-                # v2.0.7.269 (8 Eylul 2026, Bahri'nin talebi - "grafigi
-                # yorumla butonu tam istedigim gibi olmus, bunu
-                # Portfoyumdeki varliklar icin de istiyorum"): AYNI
-                # ozellik (v2.0.7.266) Portfoyum'un kendi pozisyon
-                # detay grafigine de eklendi.
-                _grafik_yorum_key_pf = f"_grafik_yorum_ac_pf_{_sel_tkr}"
-                if st.button("Grafiği Yorumla", key=f"grafik_yorum_btn_pf_{_sel_tkr}"):
-                    st.session_state[_grafik_yorum_key_pf] = not st.session_state.get(_grafik_yorum_key_pf, False)
-                if st.session_state.get(_grafik_yorum_key_pf):
-                    with st.spinner("Grafik analiz ediliyor..."):
-                        # v2.0.7.301: zumlanmis araligi varsa ONU analiz
-                        # et, yoksa eskisi gibi nominal Periyot.
-                        _yorum_hist_pf, _yorum_gun_pf = _grafik_yorum_hist_sec(
-                            _hist_sel_pf, _zoom_pf, _PERIYOT_GUN_MAP.get(_pm2[_pl], 90))
-                        _yorum_metni_pf = _grafik_yorumu_uret(
-                            _yorum_hist_pf, _sel_tkr, str(_sr.get("Kategori", "")),
-                            nominal_gun=_yorum_gun_pf)
-                    st.markdown(_yorum_metni_pf)
+                # v2.0.7.269/472: grafik + "Grafiği Yorumla" (grafik_panel.py; üç sayfada aynı)
+                _GP.goster(render_candle_interactive, _hist_sel_pf, _sel_tkr, str(_sr.get("Kategori", "")),
+                           key=f"pf_{_sel_tkr}", varsayilan_gun=_PERIYOT_GUN_MAP.get(_pm2[_pl], 90))
             else:
                 st.info(f"{_sel_tkr} için geçmiş fiyat verisi yüklenemedi.")
 
@@ -8990,26 +8557,9 @@ elif page in CAT:
             _hist_sel_cat = d["hist"]
         _hist_sel_cat = _hist_canli_ile_tamamla(_hist_sel_cat, sel_row.get("Son_Fiyat"), str(sel_row.get("Kategori","")))
         _hist_sel_cat = _fon_akisi_ekle(_hist_sel_cat, sel_row)   # v2.0.7.442
-        _fig_cat, _zoom_cat = render_candle_interactive(
-            _hist_sel_cat, sel, key=f"cat_{sel}",
-            varsayilan_gun=_PERIYOT_GUN_MAP.get(period_val, 90))
-
-        # v2.0.7.266 (5 Eylul 2026, Bahri'nin talebi): grafigin ALTINDA,
-        # BIST/TEFAS/Doviz/Degerli Madenler/Kriptolar'in HEPSINDE (bu
-        # blok "elif page in CAT:" ile ortak) calisan grafik yorumlama
-        # dugmesi. Aç/kapa (toggle) - tekrar basinca gizlenir.
-        _grafik_yorum_key = f"_grafik_yorum_ac_{sel}"
-        if st.button("Grafiği Yorumla", key=f"grafik_yorum_btn_{sel}"):
-            st.session_state[_grafik_yorum_key] = not st.session_state.get(_grafik_yorum_key, False)
-        if st.session_state.get(_grafik_yorum_key):
-            with st.spinner("Grafik analiz ediliyor..."):
-                # v2.0.7.301: zumlanmis araligi varsa ONU analiz et,
-                # yoksa eskisi gibi nominal Periyot.
-                _yorum_hist, _yorum_gun = _grafik_yorum_hist_sec(
-                    _hist_sel_cat, _zoom_cat, _PERIYOT_GUN_MAP.get(period_val, 90))
-                _yorum_metni = _grafik_yorumu_uret(_yorum_hist, sel, cat_code,
-                                                    nominal_gun=_yorum_gun)
-            st.markdown(_yorum_metni)
+        # v2.0.7.266/472: grafik + "Grafiği Yorumla" (grafik_panel.py; üç sayfada aynı)
+        _GP.goster(render_candle_interactive, _hist_sel_cat, sel, cat_code,
+                   key=f"cat_{sel}", varsayilan_gun=_PERIYOT_GUN_MAP.get(period_val, 90))
     else:
         st.warning(f"{sel} için geçmiş fiyat verisi yüklenemedi.")
 

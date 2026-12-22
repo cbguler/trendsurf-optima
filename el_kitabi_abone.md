@@ -1023,6 +1023,17 @@ kesişimleri, destek/direnç seviyeleri, hacim onayı gibi sinyalleri
 özetler) — bu bir yatırım tavsiyesi değildir, sadece grafikte
 zaten görünen bilgiyi yazıya döker.
 
+**Grafik yöntemleri ve çizim (v2.0.7.472):** Yorumun altındaki tabloda
+Fibonacci, harmonik formasyonlar, Gann açıları, Andrews dirgeni, Elliott
+dalgaları, pivot noktaları, destek/direnç, trend çizgisi, grafik ve mum
+formasyonları, 200 günlük ortalama, Bollinger, Ichimoku, hacim profili ve
+RSI/MACD sonuçları yer alır. "Kesişim" bölümü, en az üç yöntemin aynı
+fiyatta buluştuğu bölgeleri gösterir. **Grafiğe çizilecek yöntemler**
+kutularıyla seçtiğiniz yöntemler grafiğin üzerine çizilir; düğmeye tekrar
+basınca grafik sade haline döner. "Yön" sütunu yöntemin klasik okumasıdır,
+tahmin değildir ve Optima Skorunu etkilemez. TEFAS fonlarında günde tek
+fiyat yayımlandığı için mum formasyonu, pivot ve Ichimoku hesaplanmaz.
+
 <table>
 <colgroup>
 <col style="width: 100%" />

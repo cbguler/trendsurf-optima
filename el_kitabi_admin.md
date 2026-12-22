@@ -122,8 +122,12 @@ sarmalayıcısı kullanır (`render_candle_interactive()`, app.py):
   tutulan) ile doldurur/tamamlar; hafta sonu için (Kripto hariç)
   gereksiz bar eklenmez.
 - **Grafiği Yorumla düğmesi:** Algoritma (MA20/MA50 kesişimi, destek/
-  direnç, ikili dip/tepe, hacim onayı) + varsa Gemini AI metni, yoksa
-  şablon metin.
+  direnç, ikili dip/tepe, hacim onayı) + sabit şablon metin (v2.0.7.472'den
+  beri Gemini kullanılmaz: aynı grafik her zaman aynı metni verir).
+  Kod: `grafik_panel.py` (panel), `grafik_yorum.py` (özet),
+  `grafik_yontem.py` (yöntemler), `grafik_metin.py` (tablo metni),
+  `grafik_cizim.py` (grafiğe çizim). Son dördü Almanya deposundaki `de_*`
+  dosyalarının kopyasıdır; birinde yapılan düzeltme diğerine de taşınmalı.
 
 # 2. Veri Kaynakları ve Yedek Mekanizmaları
 
