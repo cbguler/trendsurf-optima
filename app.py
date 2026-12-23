@@ -2839,7 +2839,8 @@ def render_candle_interactive(hist, ticker, key: str, varsayilan_gun: int = 90, 
                 if (r.bar) {{ lo = Math.min(lo, 0); hi = Math.max(hi, 0); }}
                 var pay = (hi - lo) * 0.05 || Math.abs(hi) * 0.01 || 1;
                 var fiyatEkseni = (ek === 'yaxis');
-                sonuc[ek + '.range'] = fiyatEkseni ? [lo * 0.99, hi * 1.01]
+                // v2.0.7.473: cizim varken en alttaki/ustteki etiket yarim kesilmesin diye bosluk fiyatin %1'i degil, en az gorunen araligin %5'i
+                sonuc[ek + '.range'] = fiyatEkseni ? (katman.length ? [Math.min(lo * 0.99, lo - pay), Math.max(hi * 1.01, hi + pay)] : [lo * 0.99, hi * 1.01])
                                                    : [(r.bar && lo === 0) ? 0 : lo - pay, hi + pay];
                 sonuc[ek + '.autorange'] = false;
             }});

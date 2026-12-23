@@ -198,13 +198,18 @@ for tohum in range(60):
         hepsi &= var | set(yok) == set(C.YONTEMLER) and not var & set(yok) and all(sum(z["showlegend"] for z in iz if z["legendgroup"] == v) == 1 for v in var)
         cizilen |= var
         et = [z for z in iz if z["legendgroup"] == "etiket"]
-        kaynak &= len(et) <= 1 and all(b - a >= C.ETIKET_ARA * (dilim["High"].max() - dilim["Low"].min()) - 1e-9 for z in et for a, b in zip(z["y"], z["y"][1:]))
+        kaynak &= len(et) <= 1 and all(b - a >= min(C.ETIKET_ARA, 1.4 / max(len(et[0]["y"]) - 1, 1) * 0.98) * (dilim["High"].max() - dilim["Low"].min()) - 1e-9 for z in et for a, b in zip(z["y"], z["y"][1:]))
         kaynak &= C.izler(G.hesapla(tum.iloc[:380], dilim, gun=k), tum.iloc[:380], C.YONTEMLER, "de", Y.bicimci("de"), yz)[0][:-1] == iz[:-1]
         kaynak &= et[0]["textposition"] == "top left" and C.izler(G.hesapla(tum, tum.tail(90)), tum, C.YONTEMLER, "de", Y.bicimci("de"), yz)[0][-1]["textposition"] == "middle right"
 ok(gecerli, "cizim: izler yalniz gorunen aralikta, gecerli JSON, arti fiyat")
 ok(hepsi, "cizim: her yontem ya cizilir ya 'sonucu yok' listesindedir; efsanede bir kez")
 ok(cizilen == set(C.YONTEMLER), f"cizim: 15 yontemin hepsi en az bir grafikte cizilir {set(C.YONTEMLER) - cizilen}")
 ok(kaynak, "cizim: etiketler ust uste binmez; araligin sonrasindaki veri cizimi degistirmez")
+sigan = True                                                         # v2.0.7.473: alt/ust uca yigilan etiketler de eksenin gosterdigi bolgede (alt - %20 .. ust + %20), sirali ve aralikli
+for degerler in ([119.0] * 12, [81.0] * 12, list(range(80, 121, 2)) * 2, [100.0]):
+    y = C._etiket_izleri([[float(v), "x", "#000", "pivot"] for v in degerler], 80.0, 120.0, "2026-12-23")[0]["y"]
+    sigan = sigan and min(y) >= 72 - 1e-6 and max(y) <= 128 + 1e-6 and all(b - a_ > 1 for a_, b in zip(y, y[1:]))
+ok(sigan, "cizim: etiketler eksenin gosterdigi bolgenin disina tasmaz")
 h = yol([(0, 110), (10, 100), (50, 200), (60, 161.8)])
 iz, _ = C.izler(G.hesapla(h, h), h, ["fibonacci"], "tr", Y.bicimci("tr"), yz)
 ok(any(yakin(z["y"][0], 150.0) and z["x"][0] == h.index[10].strftime("%Y-%m-%dT%H:%M:%S") for z in iz) and any("%61,8" in x for x in iz[-1]["text"]), "cizim: Fibonacci seviyeleri hesaptaki fiyatta, hareketin basindan baslar")

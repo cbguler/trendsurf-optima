@@ -11,7 +11,7 @@ VARSAYILAN = ("fibonacci", "trend", "destek_direnc", "formasyon")
 RENK = {"fibonacci": "#8a5a00", "trend": "#1f4fd8", "destek_direnc": "#b71c1c", "formasyon": "#6a1b9a", "kesisim": "#c77700", "harmonik": "#00838f", "gann": "#5d4037", "dirgen": "#ad1457",
         "elliott": "#00695c", "pivot": "#455a64", "mum": "#37474f", "ma200": "#d81b60", "bollinger": "#7f9cc9", "ichimoku": "#2e7d6b", "hacim": "#5b7fb5"}
 RENK_DESTEK = "#0b7a3b"
-ETIKET_ARA = 0.05         # yan yana iki etiketin en az araligi (gorunen fiyat araligina oran; yaklasik bir yazi satiri)
+ETIKET_ARA = 0.065        # yan yana iki etiketin en az araligi (gorunen fiyat araligina oran; yaklasik bir yazi satiri)
 KESISIM_AD = {"tr": "Kesişim bölgesi", "de": "Konfluenzzone", "en": "Confluence zone"}
 SOZ = {"tr": dict(destek="Destek", direnc="Direnç", kanal="kanal", trend="trend", hedef="hedef", boyun="boyun", medyan="medyan", kenar="kenar", d="D bölgesi"),
        "de": dict(destek="Unterstützung", direnc="Widerstand", kanal="Kanal", trend="Trend", hedef="Ziel", boyun="Nackenlinie", medyan="Median", kenar="Rand", d="Zone D"),
@@ -197,7 +197,9 @@ def _etiket_izleri(etiketler, alt, ust, son_gun, sonda=True):
     lst = sorted(e for e in etiketler if alt - 0.25 * h <= e[0] <= ust + 0.25 * h)
     if not lst or not h > 0:
         return []
-    ara = ETIKET_ARA * h
+    taban = max(alt - 0.2 * h, 0.01 * ust)                                            # etiketler eksenin gosterebildigi bolgede kalir: sifirin altina / eksenin disina kaymaz
+    tavan = ust + 0.2 * h
+    ara = min(ETIKET_ARA * h, (tavan - taban) / max(len(lst) - 1, 1))
     kume = []                                   # [ilk konum, oge sayisi, hedeflerin toplami]: komsu kumeler carpisinca birlesir
     for i, e in enumerate(lst):
         kume.append([e[0], [e[0]]])
@@ -205,8 +207,7 @@ def _etiket_izleri(etiketler, alt, ust, son_gun, sonda=True):
             v = kume[-2][1] + kume[-1][1]
             kume[-2:] = [[float(np.mean([q - j * ara for j, q in enumerate(v)])), v]]
     yer = [k[0] + j * ara for k in kume for j in range(len(k[1]))]
-    taban = max(alt - 0.2 * h, 0.01 * ust)                                            # etiket sifirin altina / eksenin disina kaymasin
-    yer = [max(y, taban + i * ara) for i, y in enumerate(yer)]
+    yer = [min(max(y, taban + i * ara), tavan - (len(yer) - 1 - i) * ara) for i, y in enumerate(yer)]
     renkler = [e[2] for e in lst]
     return [dict(type="scatter", x=[son_gun] * len(lst), y=yer, mode="text", text=[("  " + e[1]) if sonda else (e[1] + " ") for e in lst], textposition="middle right" if sonda else "top left", textfont=dict(color=renkler, size=11), showlegend=False,
                  legendgroup="etiket", name="", hoverinfo="skip", cliponaxis=True)]
