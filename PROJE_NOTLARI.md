@@ -9642,3 +9642,6 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 - SONUC: secilen kural (20 gun / sat / Bitcoin) egitimde %33,7 (filtresiz %26,7), sinamada %15,9 (filtresiz %38,0). 30 kuralin yalniz 5'i sinamada filtresizden iyi; egitim ve sinama siralamasi arasinda iliski yok (Spearman 0,08). Yani 2023-2024 basarisi gelecegi gostermiyor.
 - "Endeks 100 gunluk ortalamanin altindayken alma" sinamada %42,2 / en kotu -%3,3 (filtresiz %38,0 / -%16,4), krizde -%24,5 (filtresiz -%34,4), ama 2024'te %39,0 (filtresiz %50,9). Bunu sonucu gordukten sonra secmek gecmise uydurma olurdu; uygulanmadi.
 - KARAR ONERISI: uygulamaya filtre eklenmesin. Kod: geri_test/filtre.py, filtre2.py, filtre3.py.
+
+## v2.0.7.475 - Trend-Risk aciklamasi (23 Aralik 2026, dal strateji-metni)
+- Bahri'nin onayi: menudeki "Geri testlerde en tutarli sonucu veren yontemdir" cumlesi yerine "2023-2026 testlerinde toplamda en cok kazandiran yontemdir; 2024'te ve 2026 krizinde para piyasasi fonunun gerisinde kalmistir." Abone el kitabi 3.3 de guncellendi. Hesap ve varsayilan degismedi. AV yontemleri TV'ye EKLENMEDI, piyasa filtresi EKLENMEDI (GERI TEST 3-4).

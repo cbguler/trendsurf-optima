@@ -28,6 +28,8 @@ v2.0.7.445 (1 Aralik 2026, Bahri'nin karari - "en verimli en karli yontemi siste
      getiri) sirasi. Yer sayisi = max_assets x risk agirligi (en buyuk artik yontemi; Orta 10'da BIST 4, TEFAS 3,
      maden 1, doviz 1, kripto 1). Her varliga esit butce (butce / max_assets). Dolmayan yer en iyi para piyasasi
      fonuna. Optima skoru tabloda ve sinyalde kalir; secim Trend-Risk sirasiyla yapilir.
+     v2.0.7.475 (23 Aralik 2026): 2023-2026 testinde toplamda en cok kazandiran, ama 2024'te ve 2026 krizinde para
+     piyasasi fonunun gerisinde; "en tutarli" ifadesi metinlerden cikarildi (PROJE_NOTLARI GERI TEST 3-4).
   Ayni surumde "kuresel" stratejisinde de kategori yer sayisi risk agirligini izler (Bahri: kategori butcesi
   zorunlu); onceden tum havuzdan en yuksek skorlu N varlik secildigi icin sepet neredeyse tamamen fon oluyordu.
 """
@@ -62,7 +64,8 @@ STRATEJI_ACIKLAMA = {
     "trend_risk": ("Fiyatı 60 günlük ortalamanın üstünde ve 3 aylık getirisi pozitif olan varlıklar, kendi "
                    "kategorisinde alınan risk başına getiriye (3 aylık getiri / volatilite) göre sıralanır. "
                    "Kategori payları risk profilinizi izler, her varlığa eşit bütçe ayrılır; uygun aday "
-                   "çıkmayan yer para piyasası fonuna gider. Geri testlerde en tutarlı sonucu veren yöntemdir."),
+                   "çıkmayan yer para piyasası fonuna gider. 2023-2026 testlerinde toplamda en çok kazandıran yöntemdir; "
+                   "2024'te ve 2026 krizinde para piyasası fonunun gerisinde kalmıştır."),
     "kuresel": ("Her kategoriye risk profilinizdeki payı kadar yer ayrılır; o kategoride "
                 "en yüksek Optima skorlu varlıklar seçilir. Bir kategoride yeterli aday "
                 "yoksa kalan yer diğer kategorilerin en yüksek skorlularına geçer."),

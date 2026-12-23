@@ -241,8 +241,10 @@ göstergeleri ve detaylı analizi açılır.</p></td>
 
 ### Trend-Risk (varsayılan strateji, v2.0.7.445)
 
-Trend-Risk, 2025 ve 2026'dan üç dönemde yapılan geri testlerde en
-tutarlı sonucu veren yöntemdir ve uygulamanın varsayılan stratejisidir.
+Trend-Risk, 2023-2026 testlerinde toplamda en çok kazandıran yöntemdir ve
+uygulamanın varsayılan stratejisidir. 2024'te ve 2026 krizinde ise para
+piyasası fonunun gerisinde kalmıştır: piyasa yükselirken öne geçer, sert
+düşüşte değer kaybeder. Geçmiş sonuç gelecekteki getiriyi garanti etmez.
 
 1. **Uygun adaylar:** fiyatı 60 günlük ortalamanın üstünde **ve** son 3
    aylık getirisi pozitif olan, SAT sinyalinde olmayan varlıklar. Kripto
