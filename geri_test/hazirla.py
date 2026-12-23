@@ -30,7 +30,7 @@ for t,g in tp.groupby("fund_code"):
     seri[("TEFAS",t)]=d
 print("bozuk fon",len(bozuk),bozuk[:10])
 b=pd.concat([d.c.notna().rename(k) for k,d in seri.items() if k[0]=="BIST"],axis=1).sum(axis=1)
-tak=b.index[(b.index.weekday<5)&(b>0.5*b.rolling(60,min_periods=1).max())&(b.index>="2024-10-01")&(b.index<="2026-12-22")]
+tak=b.index[(b.index.weekday<5)&(b>0.5*b.rolling(60,min_periods=1).max())&(b.index>="2023-10-02")&(b.index<="2026-12-22")]
 anah=list(seri); N,T=len(anah),len(tak); print("varlik",N,"gun",T,tak[0],tak[-1])
 G={k:np.full((T,N),np.nan) for k in ("C","obs","r1","r3","vol","m20","s60","rsi","gun","akis","r6")}
 def rsi(c):
@@ -43,8 +43,8 @@ for j,k in enumerate(anah):
     r1=bak(30) if kat=="TEFAS" else (c/c.shift(21)-1)*100
     w=90 if kat=="KRIPTO" else 63
     x=pd.DataFrame({"C":c,"r1":r1,"r3":bak(90),"vol":c.pct_change().rolling(w,min_periods=30).std()*252**.5*100,"m20":c/c.rolling(20).mean(),"s60":(c<c.rolling(60).mean()).astype(float).where(c.rolling(60).mean().notna()),"rsi":rsi(c)})
-    if kat=="KRIPTO": gun=pd.Series((ix-ix[0]).days+(9999 if ix[0]<=pd.Timestamp("2023-10-05") else 0),index=ix)
-    elif kat=="TEFAS": gun=pd.Series((ix-ix[0]).days+(9999 if ix[0]<=pd.Timestamp("2023-12-10") else 0),index=ix)
+    if kat=="KRIPTO": gun=pd.Series((ix-ix[0]).days+(9999 if ix[0]<=pd.Timestamp("2022-10-05") else 0),index=ix)
+    elif kat=="TEFAS": gun=pd.Series((ix-ix[0]).days+(9999 if ix[0]<=pd.Timestamp("2022-12-12") else 0),index=ix)
     else: gun=pd.Series(np.arange(1,len(ix)+1)+(9999 if ix[0]<=pd.Timestamp("2022-08-01") else 0),index=ix)
     x["gun"]=gun
     if "pay" in d: x["akis"]=(d.pay/d.pay.shift(20)-1)*100
@@ -58,7 +58,7 @@ kat=np.array([k[0] for k in anah]); tic=np.array([k[1] for k in anah]); tur=np.a
 s=0; liste=[]
 for k,d in seri.items():
     if k[0]!="BIST": continue
-    r=d.c[d.index>="2024-10-01"].pct_change(); q=r[(r.abs()>0.115)]
+    r=d.c[d.index>="2023-10-02"].pct_change(); q=r[(r.abs()>0.115)]
     for g,v in q.items(): liste.append((k[1],str(g)[:10],round(v*100,1)))
 print("BIST limit disi hareket",len(liste),sorted(liste,key=lambda z:-abs(z[2]))[:25])
 print(pd.Series(kat).value_counts().to_dict())

@@ -7,7 +7,7 @@ sys.path.append("/home/claude/trendsurf-optima-de")
 import de_optimizasyon as D
 V=pickle.load(open("/tmp/bt/veri.pkl","rb")); G,tak,kat,tic,tur=(V[k] for k in ("G","tak","kat","tic","tur"))
 KM=os.environ.get("KUME","B"); B=KM!="A"; KAPANAN=(V["kilit"].sum(0)>=5)|((kat=="TEFAS")&np.isfinite(G["C"][list(tak).index(pd.Timestamp("2026-09-10"))])&~np.isfinite(G["C"][list(tak).index(pd.Timestamp("2026-10-20"))]))
-YASAK=(tic=="TSPOR")|(KAPANAN if B else False)|(np.array(["Serbest" in x for x in tur]) if KM=="C" else False)
+YASAK=np.isin(tic,["TSPOR","MRGYO"])|(KAPANAN if B else False)|(np.array(["Serbest" in x for x in tur]) if KM=="C" else False)
 if B: print("krizde kapanan/kaybolan fon",int(KAPANAN.sum()))
 RW={"Orta":{"TEFAS":.30,"DOVIZ":.10,"MADEN":.15,"BIST":.35,"KRIPTO":.10},"Yuksek":{"TEFAS":.15,"DOVIZ":.08,"MADEN":.12,"BIST":.45,"KRIPTO":.20}}
 MV=10; BUT=30000.0; LOGC=np.log(G["C"]); KL=("maks_sharpe","risk_paritesi","min_varyans","esit_agirlik")
@@ -65,7 +65,7 @@ def gun(i):
     return i,c
 if __name__=="__main__":
     import multiprocessing as mp
-    bas=int(np.searchsorted(tak,pd.Timestamp("2024-12-30"))); idx=list(range(bas,len(tak)-1))
+    bas=int(np.searchsorted(tak,pd.Timestamp("2023-12-28"))); idx=list(range(bas,len(tak)-1))
     if len(sys.argv)>1: idx=idx[::int(sys.argv[1])]
     with mp.get_context("fork").Pool(2) as p: H=dict(p.imap_unordered(gun,idx,chunksize=4))
     pickle.dump(H,open("/tmp/bt/hedef_"+KM+".pkl","wb")); print("gun",len(H)); k=max(H); print({a:[(tic[z],round(w,2)) for z,w in b][:10] for a,b in H[k].items() if isinstance(a,tuple)}); print(H[k]["havuz"],H[k]["rf"])
