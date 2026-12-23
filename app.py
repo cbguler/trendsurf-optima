@@ -6887,286 +6887,8 @@ if page=="Ana Sayfa":
             st.session_state["sel_Ana Sayfa"] = _yeni_secim
             st.rerun()
 
-        # ── Tıklanan varlığın analizi ──────────────────────────
-        sel_ana = st.session_state.get("sel_Ana Sayfa")
-        if sel_ana:
-            # v2.0.7.285 (8 Eylul 2026, Bahri'nin bulgusu - "JUP fonu
-            # kripto gibi davraniyor, AURA PORTFOY JUPITER SERBEST FON
-            # kriptolardan buraya karismis olmali"): AYNI ticker kodu
-            # (orn. "JUP") HEM bir TEFAS fonuna HEM bir kripto varliga
-            # ait olabiliyor - `df_uni[df_uni["Ticker"]==sel_ana]` bu
-            # durumda YANLIS satiri (ilk eslesen - hangi kategori once
-            # geliyorsa) secebiliyordu. Once TIKLANAN tablonun kendisinde
-            # (df_opt - Butce Optimizasyonu) bu ticker'in Kategorisini
-            # bulup, sel_row_ana'yi BUNA GORE filtreliyoruz.
-            _cat_ana_ipucu = None
-            try:
-                _df_opt_eslesme = df_opt[df_opt["Ticker"] == sel_ana]
-                if not _df_opt_eslesme.empty:
-                    _cat_ana_ipucu = str(_df_opt_eslesme.iloc[0]["Kategori"])
-            except Exception:
-                pass
-            if _cat_ana_ipucu:
-                sel_row_ana = df_uni[(df_uni["Ticker"] == sel_ana) & (df_uni["Kategori"] == _cat_ana_ipucu)]
-            else:
-                sel_row_ana = df_uni[df_uni["Ticker"] == sel_ana]
-            if not sel_row_ana.empty:
-                sel_row_ana = sel_row_ana.iloc[0]
-                cat_ana = str(sel_row_ana["Kategori"])
-                st.divider()
-                st.subheader(f"Detay: {sel_ana}  —  {str(sel_row_ana['Ad'])[:60]}")
-                _tedbir_serit_goster(sel_row_ana)
-
-                period_map = {"1 Ay":"1mo","3 Ay":"3mo","6 Ay":"6mo","1 Yil":"1y","5 Yil":"5y"}
-                p_lbl = st.radio("Periyot", list(period_map.keys()),
-                                 index=1, horizontal=True, key="per_ana")
-                period_val = period_map[p_lbl]
-
-                with st.spinner("Analiz yukleniyor..."):
-                    # v2.0.7.348 (3 Ekim 2026, Bahri'nin bulgusu - v2.0.7.347
-                    # sonrasi BAG HALA eski/sentetik gorunuyordu): v2.0.7.347
-                    # "5y"yi HER ZAMAN cekerek tek-fetch'e indirmisti, ama
-                    # CANLI OLCUM bunun TUZAK oldugunu gosterdi - TEFAS API'si
-                    # istenen tarih araligi BUYUDUKCE cok agirlasiyor: "3 Ay"
-                    # 1,78 saniyede basariyla donerken, "5 Yil" 38+ saniyede
-                    # HIC TAMAMLANMADI (zaman asimi), "6 Ay" bile 33 saniye
-                    # surdu. Yani "5y"yi HER ZAMAN cekmek, TUTARLILIGI
-                    # duzeltirken TEFAS icin GUVENILIRLIGI ciddi sekilde
-                    # BOZMUSTU. v2.0.7.357 (3 Ekim 2026, Bahri'nin bulgusu -
-                    # "KRIPTO'da 93, BIST'te 129, DOVIZ'de 89, MADEN'de 89
-                    # gunluk limit olustu, once 5 yillik goruyordum"): bu
-                    # "kullanicinin sectigi periyodu kullan" kararı YANLIŞLIKLA
-                    # TÜM KATEGORİLERE uygulanmıştı - oysa büyük-aralık
-                    # sorunu SADECE TEFAS/pytefas'a özgüydü (yfinance,
-                    # BIST/DÖVİZ/MADEN/KRIPTO için büyük aralıklarda SORUN
-                    # YAŞAMIYOR). Artık SADECE TEFAS kullanıcının seçtiği
-                    # (hafif) periyodu kullanıyor - diğer TÜM kategoriler
-                    # ESKİ, güvenilir "her zaman 5y" davranışına döndü.
-                    # v2.0.7.364 (4 Ekim 2026, Bahri'nin bulgusu - "TEFAS fonlarinda hala 95 gunle
-                    # sinirliyim, 5 yil gorunmuyor"): TEFAS de artik diger kategoriler gibi HER ZAMAN
-                    # "5y" ceker; gorunen pencere secilen periyoda gore ayarlanir, kullanici uzaklastirip
-                    # 5 yila kadar gorebilir. Eskiden TEFAS yalnizca secilen periyodu ceker (varsayilan
-                    # "3 Ay" = 95 gun) ve uzaklastirilacak veri HIC OLMAZDI - cunku tek-fon uzun pytefas
-                    # sorgusu guvenilmezdi. Artik kalici fiyat arsivi (1,2 milyon satir) bunu hizla
-                    # karsiliyor; arsiv kullanilamazsa _get_hist_cached hafif bir pytefas sorgusuna duser.
-                    _ana_periyot = "5y"
-                    _hist_sel_ana = get_hist(sel_ana, str(sel_row_ana.get("YF_Symbol","")),
-                                              str(sel_row_ana.get("Kategori","")), _ana_periyot)
-                    d = enrich(sel_row_ana, period_val, pre_fetched_hist=_hist_sel_ana)
-                    # v2.0.4.x: Tabloyla AYNI sayiyi goster - worker.py'nin
-                    # onceden hesapladigi (hacim/DD dahil) skor varsa onu kullan.
-                    # Canli hacim okumasi asagida sadece bilgi notu olarak kalir.
-                    # v2.0.5.1: Skorun TEK kaynagi Firsat Radari (load_universe
-                    # overlay'i sel_row'a yansimis durumda). Detay basligi da ayni
-                    # sayiyi gosterir -> tablo = detay birebir esit. Radar yoksa
-                    # (tablo bos / 45dk'dan eski) canli enrich() skoruna duser.
-                    _rd_ana = sel_row_ana.get("Optima_Skor")
-                    disp_score_ana = float(_rd_ana) if (_rd_ana is not None and _rd_ana == _rd_ana) else d["score"]
-                    # v2.0.7.34 - ayni tutarlilik kurali (bkz. genel Detay
-                    # sayfasindaki not): fiyatsiz varligin skoru daima 0.
-                    if float(sel_row_ana.get("Son_Fiyat", 0) or 0) <= 0:
-                        disp_score_ana = 0.0
-                    # v2.0.7.71 - KRITIK DUZELTME (Bahri'nin bulgusu, BGNTRY
-                    # ornegi): v2.0.7.69'daki "_gecmis_veri_yok" duzeltmesi
-                    # SADECE liste/tablo gorunumunun yerel kopyasina (df_cat)
-                    # uygulanmisti - sel_row_ana ise DUZELTILMEMIS df_uni'den
-                    # okundugu icin bu Detay sayfasi hala eski (yanlis
-                    # yuksek) skoru gosteriyordu. Ayni Son_Fiyat kontrolu
-                    # gibi burada da acikca tekrarlaniyor.
-                    # v2.0.7.77 - bkz. live_optima_score()'daki ayni not:
-                    # bool(NaN)==True oldugu icin TEFAS/BIST/KRIPTO burada
-                    # yanlislikla hep 0 gosteriyordu - "== True" ile duzeltildi.
-                    if sel_row_ana.get("_gecmis_veri_yok") == True:
-                        disp_score_ana = 0.0
-                    sig_lbl, sig_cls = get_signal_row(sel_row_ana, disp_score_ana, d["rsi"], d["trend"], d.get("ma20_oran"))
-
-                _kpl_ana = _kapali_mi(sel_row_ana)      # v2.0.7.435
-                r1,r2,r3,r4,r5 = st.columns(5)
-                r1.metric("Son Fiyat",    fmt_tr(float(sel_row_ana['Son_Fiyat']),4))
-                r2.metric("Optima Skor",  fmt_tr(disp_score_ana,1))
-                r3.metric("RSI (14)",     "—" if _kpl_ana else fmt_tr(d['rsi'],1))
-                r4.metric("1A Getiri %",  "—" if _kpl_ana else fmt_tr_isaretli(d['ret1m'],2,yuzde=True))
-                r5.metric("Yillik Vol %", "—" if _kpl_ana else fmt_tr(d['vol'],1)+"%")
-
-                    # v2.0.7.153 (Bahri'nin talebi, 18 Agustos 2026): tekil varlik
-                    # skor bilesimi grafigi simdilik kaldirildi (fonksiyon tanimi
-                    # duruyor, farkli bir grafik sekliyle - 3D SVG - istenirse
-                    # kolayca geri eklenebilir).
-
-                sig_color = SIG_COLORS.get(sig_cls, "#666")
-
-                # v2.0.3: Hacim trendi bilgisi (varsa)
-                _vol_html_ana = ""
-                if d.get("vol_trend", "YOK") != "YOK":
-                    _vt = d["vol_trend"]
-                    _vr = d.get("vol_ratio", 0.0)
-                    _adj = d.get("score_adj", 0)
-                    # v2.0.7.109 (Bahri'nin talebi, BULGS ornegi, 30 Temmuz
-                    # 2026): v2.0.7.108'de TEK renk (skor isaretine gore) hem
-                    # hacim yazisina hem skora uygulanmisti. Bahri "hacim
-                    # ARTIYOR yazisi yesil olmali (yon oldugu gibi kalsin),
-                    # skor kendi isaretiyle (-3 ise kirmizi) ayri boyansin"
-                    # dedi - haklı, ikisi farkli seyi anlatiyor (biri ham
-                    # hacim yonu, biri o yonun O TREND baglamindaki etkisi).
-                    # Artik IKI AYRI renk: hacim yazisi yon bazli (ARTIYOR=
-                    # yesil/AZALIYOR=kirmizi, oldugu gibi), skor kendi
-                    # isaretine gore (pozitif=yesil/negatif=kirmizi).
-                    _vol_clr = {"ARTIYOR": "#27ae60", "AZALIYOR": "#e74c3c", "NORMAL": "#7f8c8d"}.get(_vt, "#7f8c8d")
-                    _adj_clr = "#27ae60" if _adj > 0 else ("#e74c3c" if _adj < 0 else "#7f8c8d")
-                    _adj_str = f" <b style='color:{_adj_clr}'>({_adj:+d} skor)</b>" if _adj != 0 else ""
-                    _vol_html_ana = (
-                        f' | Hacim: <b style="color:{_vol_clr}">{_vt}</b> '
-                        f'<small>(5g/20g = {fmt_tr(_vr,2)})</small>{_adj_str}'
-                    )
-
-                # v2.0.3.2: Max DD cezasi bilgisi
-                _dd_html_ana = ""
-                if d.get("dd_adj", 0) != 0:
-                    _dd_val = d.get("max_dd")
-                    _dd_clr = "#e74c3c"
-                    _dd_html_ana = (
-                        f' | Max DD: <b style="color:{_dd_clr}">{fmt_tr(_dd_val,1)}%</b> '
-                        f'<b style="color:{_dd_clr}">({d["dd_adj"]:+d} skor)</b>'
-                    )
-
-                _trend_ana = "" if _kpl_ana else f"Trend: <b>{d['trend']}</b> &nbsp;|&nbsp; "
-                _macd_ana = "" if _kpl_ana else f" &nbsp;|&nbsp; MACD: <b>{fmt_tr(d['macd'],4)}</b>{_vol_html_ana}{_dd_html_ana}"
-                st.markdown(f"""
-                <div class="ts-card" style="border-left:5px solid {sig_color};padding:12px 18px;">
-                  <span class="ts-sig {sig_cls}">{sig_lbl}</span>
-                  <span style="color:#6c7a9c;font-size:12px;margin-left:14px">
-                    {_trend_ana}Optima Skor: <b>{disp_score_ana}/100</b>{_macd_ana}
-                  </span>
-                </div>""", unsafe_allow_html=True)
-
-                # v2.0.3.2: Teknik Gostergeler expander (v2.0.7.435: islem gormeyen hissede gizli)
-                if not _kpl_ana:
-                    render_teknik_gostergeler(d, float(sel_row_ana["Son_Fiyat"]))
-
-                if not d["hist"].empty:
-                    # v2.0.7.275/347/348: grafik artik "5y" degil, YUKARIDA
-                    # enrich() icin cekilen _hist_sel_ana'yi (kullanicinin
-                    # SECTIGI periyot) paylasiyor - bkz. yukaridaki v2.0.7.348
-                    # notu (guvenilirlik nedeniyle "her zaman 5y" GERI ALINDI).
-                    if _hist_sel_ana is None or _hist_sel_ana.empty:
-                        _hist_sel_ana = d["hist"]
-                    # v2.0.7.289: grafik, "Son_Fiyat" (zaten canli
-                    # tutulan) ile tamamlanip en guncel gunu/ani yansitir.
-                    _hist_sel_ana = _hist_canli_ile_tamamla(_hist_sel_ana, sel_row_ana.get("Son_Fiyat"), cat_ana)
-                    _hist_sel_ana = _fon_akisi_ekle(_hist_sel_ana, sel_row_ana)   # v2.0.7.442
-                    # v2.0.7.274/472: grafik + "Grafiği Yorumla" (grafik_panel.py; üç sayfada aynı)
-                    _GP.goster(render_candle_interactive, _hist_sel_ana, sel_ana, str(sel_row_ana.get("Kategori", "")),
-                               key=f"ana_{sel_ana}", varsayilan_gun=_PERIYOT_GUN_MAP.get(period_val, 90))
-                else:
-                    st.warning(f"{sel_ana} icin gecmis fiyat verisi yuklenemedi.")
-
-                # BIST ise temel analiz
-                if cat_ana == "BIST":
-                    st.divider()
-                    st.subheader("Temel Analiz")
-                    _kpl_ana = _kapali_mi(sel_row_ana)      # v2.0.7.435
-                    try:
-                        from kap_client import (fetch_kap_fundamentals,
-                                                fundamentals_to_display,
-                                                get_kap_url, temel_satiri)
-                        kap_url = get_kap_url(sel_ana)
-                        with st.spinner("Temel veriler yukleniyor..."):
-                            raw  = fetch_kap_fundamentals(sel_ana)
-                            _temel_k = temel_satiri(sel_row_ana)        # v2.0.7.381: Temel Skor girdileri (KAP oncelikli)
-                            disp = fundamentals_to_display(raw, _temel_k)
-                            if _kpl_ana:
-                                disp = _yahoo_ayikla(disp)       # v2.0.7.435
-                        pb = raw.get("pb_ratio"); pe = raw.get("pe_ratio")
-                        dy = raw.get("div_yield")
-                        # v2.0.7.79 (Bahri'nin talebi, YAYLA ornegi): Skor
-                        # Bilesimi paneli artik Master Skor'u BELIRLEYEN
-                        # AYNI fonksiyonlari kullanir - eskiden ekranda
-                        # gorunen "Teknik Skor" _d['score'] (0-100'e
-                        # normalize edilmis, DD/hacim dahil) idi ama "/70"
-                        # etiketliydi; "Temel Skor" da Master Skor'u hic
-                        # etkilemeyen ayri bir formuldu (kap_client.
-                        # score_from_fundamentals). Ikisi de artik tek
-                        # kaynaktan (_teknik_alt_skor/_temel_alt_skor).
-                        #
-                        # v2.0.7.105 - KRITIK DUZELTME (Bahri'nin bulgusu,
-                        # AKSEN ornegi, 29 Temmuz 2026): Teknik/Temel skorlar
-                        # CANLI (bu sayfa acilirken enrich()'in dondurdugu
-                        # anlik RSI/Ret1M/Vol + tam simdi KAP'tan cekilen
-                        # PB/PE/DY) ile hesaplaniyordu, ama Master Skor
-                        # asagida CSV'deki (worker.py'nin GECE hesapladigi,
-                        # hacim/DD ayari zaten gomulu) Optima_Skor'u
-                        # kullaniyordu. Iki farkli anda, iki farkli
-                        # kaynaktan hesaplanan sayilar yan yana konunca
-                        # "54+9=63 ama Master Skor 68" gibi aciklanamayan
-                        # farklar ortaya cikiyordu (54+9 CANLI, 68 GECEDEN
-                        # DONDURULMUS). Artik: CSV'de Optima_Skor varsa
-                        # Teknik/Temel de AYNI CSV satirinin dondurulmus
-                        # RSI/Ret1M/Vol/PB/PE/DY degerlerinden hesaplanir -
-                        # boylece uc sayi da HER ZAMAN ayni anin/kaynagin
-                        # urunu olur. (Hacim/DD ayari GECE'den Optima_Skor'a
-                        # gomulu oldugu icin Teknik+Temel toplami, Master
-                        # Skor'dan o ayar kadar farkli GORUNEBILIR - bu artik
-                        # celiskili degil, sadece ayri bir katman.)
-                        _precomp = sel_row_ana.get("Optima_Skor")
-                        if _precomp is not None and _precomp == _precomp:
-                            combined = float(_precomp)
-                            _csv_rsi  = _csv_alan(sel_row_ana, "RSI")
-                            _csv_ret1m = _csv_alan(sel_row_ana, "Ret1M")
-                            _csv_vol  = _csv_alan(sel_row_ana, "Vol")
-                            _csv_pb   = _csv_alan(sel_row_ana, "PB")
-                            _csv_pe   = _csv_alan(sel_row_ana, "PE")
-                            _csv_dy   = _csv_alan(sel_row_ana, "DY")
-                            teknik_skor = _teknik_alt_skor(
-                                _csv_rsi if _csv_rsi is not None else 50.0,
-                                _csv_ret1m if _csv_ret1m is not None else 0.0,
-                                _csv_vol if _csv_vol is not None else 30.0, **_skor_grubu(sel_row_ana))
-                            fund_skor = _temel_alt_skor(_csv_pb, _csv_pe, _csv_dy)
-                            # v2.0.7.107 (Bahri'nin talebi): hacim/DD ayari
-                            # artik Teknik Skor'un icine katlaniyor - ayri,
-                            # gorunmez bir katman olarak kalmiyor. Ayarin
-                            # kendisi CSV'deayri saklanmadigindan, artik
-                            # (Master Skor - Teknik - Temel) FARKI olarak
-                            # geri turetiliyor - bu fark matematiksel olarak
-                            # TAM OLARAK worker.py'nin uyguladigi hacim/DD
-                            # ayarina esittir (bkz. ATATP dogrulamasi,
-                            # 30 Temmuz 2026: 43+17=60, Master=65,
-                            # fark=+5 = "Hacim: ARTIYOR (+5 skor)" rozetiyle
-                            # birebir tutuyordu).
-                            teknik_skor = teknik_skor + (combined - teknik_skor - fund_skor)
-                        else:
-                            teknik_skor = _teknik_alt_skor(d["rsi"], d["ret1m"], d["vol"], **_skor_grubu(sel_row_ana))
-                            fund_skor = _temel_alt_skor(pb, pe, dy)
-                            tech_with_fund = optima_score(d["rsi"], d["ret1m"], d["vol"], True, pb, pe, dy, **_skor_grubu(sel_row_ana))
-                            _total_adj = d.get("total_adj", d.get("score_adj", 0))
-                            teknik_skor = teknik_skor + _total_adj
-                            combined = max(0, min(100, round(tech_with_fund + _total_adj, 1)))
-                        final_lbl, final_cls = get_signal_row(sel_row_ana, combined, d["rsi"], d["trend"], d.get("ma20_oran"))
-                        from kap_client import kaynak_notu
-                        st.caption(f"Kaynak: {kaynak_notu(raw, _temel_k)}")
-                        if _kpl_ana:
-                            st.caption(_GIZLENDI_NOTU)
-                        if kap_url: st.caption(f"[KAP Finansal Bilgiler Sayfasi]({kap_url})")
-                        ka, kb = st.columns([2, 1])
-                        with ka:
-                            rows_html = "".join(
-                                f"<tr><td>{k}</td><td><b>{v}</b></td></tr>"
-                                for k, v in disp.items())
-                            st.markdown(f'<table class="kap-table">{rows_html}</table>',
-                                        unsafe_allow_html=True)
-                        with kb:
-                            clr = SIG_COLORS.get(final_cls, "#666")
-                            st.markdown(f"""
-                            <div class="ts-card">
-                            <b>Skor Bilesimi</b><br><br>
-                            {_skor_bilesim_ic_html(_kpl_ana, teknik_skor, fund_skor, 'Temettu')}
-                            <hr style='border-color:#e0e8f4;margin:10px 0'>
-                            <small style='color:#6c7a9c'>Master Skor</small><br>
-                            <b style='font-size:30px;color:{clr}'>{combined}</b> <small>/100</small><br><br>
-                            <span class="ts-sig {final_cls}">{final_lbl}</span>
-                            </div>""", unsafe_allow_html=True)
-                    except Exception as e:
-                        st.warning(f"Temel analiz yuklenemedi: {e}")
-
+        # v2.0.7.474 (23 Aralik 2026, Bahri: "alttaki piechartlar secilen varligin analizinin devami gibi icice duruyor"):
+        # sepetin pasta grafikleri tablonun hemen altinda; secilen varligin analizi en altta, kalin cizginin altinda (AV'deki duzen).
         # v2.0.4.26: Gercek 3D pasta grafigi (once Plotly Pie + pull ile sahte
         # "3D-effect" deniyordu - aslinda duz/2D bir donut'tu, sadece dilimler
         # disari cekilmisti). Kullanicinin verdigi referans gorsele (parlak,
@@ -7419,6 +7141,286 @@ if page=="Ana Sayfa":
             "(örn. temettü ödemeyen varlıklar) katkısının olmadığı "
             "anlamına gelir."
         )
+
+        # ── Tıklanan varlığın analizi ──────────────────────────
+        sel_ana = st.session_state.get("sel_Ana Sayfa")
+        if sel_ana:
+            # v2.0.7.285 (8 Eylul 2026, Bahri'nin bulgusu - "JUP fonu
+            # kripto gibi davraniyor, AURA PORTFOY JUPITER SERBEST FON
+            # kriptolardan buraya karismis olmali"): AYNI ticker kodu
+            # (orn. "JUP") HEM bir TEFAS fonuna HEM bir kripto varliga
+            # ait olabiliyor - `df_uni[df_uni["Ticker"]==sel_ana]` bu
+            # durumda YANLIS satiri (ilk eslesen - hangi kategori once
+            # geliyorsa) secebiliyordu. Once TIKLANAN tablonun kendisinde
+            # (df_opt - Butce Optimizasyonu) bu ticker'in Kategorisini
+            # bulup, sel_row_ana'yi BUNA GORE filtreliyoruz.
+            _cat_ana_ipucu = None
+            try:
+                _df_opt_eslesme = df_opt[df_opt["Ticker"] == sel_ana]
+                if not _df_opt_eslesme.empty:
+                    _cat_ana_ipucu = str(_df_opt_eslesme.iloc[0]["Kategori"])
+            except Exception:
+                pass
+            if _cat_ana_ipucu:
+                sel_row_ana = df_uni[(df_uni["Ticker"] == sel_ana) & (df_uni["Kategori"] == _cat_ana_ipucu)]
+            else:
+                sel_row_ana = df_uni[df_uni["Ticker"] == sel_ana]
+            if not sel_row_ana.empty:
+                sel_row_ana = sel_row_ana.iloc[0]
+                cat_ana = str(sel_row_ana["Kategori"])
+                st.markdown("<hr style='border:0;border-top:4px solid #1b2a4a;margin:28px 0 18px 0;'>", unsafe_allow_html=True)
+                st.subheader(f"Detay: {sel_ana}  —  {str(sel_row_ana['Ad'])[:60]}")
+                _tedbir_serit_goster(sel_row_ana)
+
+                period_map = {"1 Ay":"1mo","3 Ay":"3mo","6 Ay":"6mo","1 Yil":"1y","5 Yil":"5y"}
+                p_lbl = st.radio("Periyot", list(period_map.keys()),
+                                 index=1, horizontal=True, key="per_ana")
+                period_val = period_map[p_lbl]
+
+                with st.spinner("Analiz yukleniyor..."):
+                    # v2.0.7.348 (3 Ekim 2026, Bahri'nin bulgusu - v2.0.7.347
+                    # sonrasi BAG HALA eski/sentetik gorunuyordu): v2.0.7.347
+                    # "5y"yi HER ZAMAN cekerek tek-fetch'e indirmisti, ama
+                    # CANLI OLCUM bunun TUZAK oldugunu gosterdi - TEFAS API'si
+                    # istenen tarih araligi BUYUDUKCE cok agirlasiyor: "3 Ay"
+                    # 1,78 saniyede basariyla donerken, "5 Yil" 38+ saniyede
+                    # HIC TAMAMLANMADI (zaman asimi), "6 Ay" bile 33 saniye
+                    # surdu. Yani "5y"yi HER ZAMAN cekmek, TUTARLILIGI
+                    # duzeltirken TEFAS icin GUVENILIRLIGI ciddi sekilde
+                    # BOZMUSTU. v2.0.7.357 (3 Ekim 2026, Bahri'nin bulgusu -
+                    # "KRIPTO'da 93, BIST'te 129, DOVIZ'de 89, MADEN'de 89
+                    # gunluk limit olustu, once 5 yillik goruyordum"): bu
+                    # "kullanicinin sectigi periyodu kullan" kararı YANLIŞLIKLA
+                    # TÜM KATEGORİLERE uygulanmıştı - oysa büyük-aralık
+                    # sorunu SADECE TEFAS/pytefas'a özgüydü (yfinance,
+                    # BIST/DÖVİZ/MADEN/KRIPTO için büyük aralıklarda SORUN
+                    # YAŞAMIYOR). Artık SADECE TEFAS kullanıcının seçtiği
+                    # (hafif) periyodu kullanıyor - diğer TÜM kategoriler
+                    # ESKİ, güvenilir "her zaman 5y" davranışına döndü.
+                    # v2.0.7.364 (4 Ekim 2026, Bahri'nin bulgusu - "TEFAS fonlarinda hala 95 gunle
+                    # sinirliyim, 5 yil gorunmuyor"): TEFAS de artik diger kategoriler gibi HER ZAMAN
+                    # "5y" ceker; gorunen pencere secilen periyoda gore ayarlanir, kullanici uzaklastirip
+                    # 5 yila kadar gorebilir. Eskiden TEFAS yalnizca secilen periyodu ceker (varsayilan
+                    # "3 Ay" = 95 gun) ve uzaklastirilacak veri HIC OLMAZDI - cunku tek-fon uzun pytefas
+                    # sorgusu guvenilmezdi. Artik kalici fiyat arsivi (1,2 milyon satir) bunu hizla
+                    # karsiliyor; arsiv kullanilamazsa _get_hist_cached hafif bir pytefas sorgusuna duser.
+                    _ana_periyot = "5y"
+                    _hist_sel_ana = get_hist(sel_ana, str(sel_row_ana.get("YF_Symbol","")),
+                                              str(sel_row_ana.get("Kategori","")), _ana_periyot)
+                    d = enrich(sel_row_ana, period_val, pre_fetched_hist=_hist_sel_ana)
+                    # v2.0.4.x: Tabloyla AYNI sayiyi goster - worker.py'nin
+                    # onceden hesapladigi (hacim/DD dahil) skor varsa onu kullan.
+                    # Canli hacim okumasi asagida sadece bilgi notu olarak kalir.
+                    # v2.0.5.1: Skorun TEK kaynagi Firsat Radari (load_universe
+                    # overlay'i sel_row'a yansimis durumda). Detay basligi da ayni
+                    # sayiyi gosterir -> tablo = detay birebir esit. Radar yoksa
+                    # (tablo bos / 45dk'dan eski) canli enrich() skoruna duser.
+                    _rd_ana = sel_row_ana.get("Optima_Skor")
+                    disp_score_ana = float(_rd_ana) if (_rd_ana is not None and _rd_ana == _rd_ana) else d["score"]
+                    # v2.0.7.34 - ayni tutarlilik kurali (bkz. genel Detay
+                    # sayfasindaki not): fiyatsiz varligin skoru daima 0.
+                    if float(sel_row_ana.get("Son_Fiyat", 0) or 0) <= 0:
+                        disp_score_ana = 0.0
+                    # v2.0.7.71 - KRITIK DUZELTME (Bahri'nin bulgusu, BGNTRY
+                    # ornegi): v2.0.7.69'daki "_gecmis_veri_yok" duzeltmesi
+                    # SADECE liste/tablo gorunumunun yerel kopyasina (df_cat)
+                    # uygulanmisti - sel_row_ana ise DUZELTILMEMIS df_uni'den
+                    # okundugu icin bu Detay sayfasi hala eski (yanlis
+                    # yuksek) skoru gosteriyordu. Ayni Son_Fiyat kontrolu
+                    # gibi burada da acikca tekrarlaniyor.
+                    # v2.0.7.77 - bkz. live_optima_score()'daki ayni not:
+                    # bool(NaN)==True oldugu icin TEFAS/BIST/KRIPTO burada
+                    # yanlislikla hep 0 gosteriyordu - "== True" ile duzeltildi.
+                    if sel_row_ana.get("_gecmis_veri_yok") == True:
+                        disp_score_ana = 0.0
+                    sig_lbl, sig_cls = get_signal_row(sel_row_ana, disp_score_ana, d["rsi"], d["trend"], d.get("ma20_oran"))
+
+                _kpl_ana = _kapali_mi(sel_row_ana)      # v2.0.7.435
+                r1,r2,r3,r4,r5 = st.columns(5)
+                r1.metric("Son Fiyat",    fmt_tr(float(sel_row_ana['Son_Fiyat']),4))
+                r2.metric("Optima Skor",  fmt_tr(disp_score_ana,1))
+                r3.metric("RSI (14)",     "—" if _kpl_ana else fmt_tr(d['rsi'],1))
+                r4.metric("1A Getiri %",  "—" if _kpl_ana else fmt_tr_isaretli(d['ret1m'],2,yuzde=True))
+                r5.metric("Yillik Vol %", "—" if _kpl_ana else fmt_tr(d['vol'],1)+"%")
+
+                    # v2.0.7.153 (Bahri'nin talebi, 18 Agustos 2026): tekil varlik
+                    # skor bilesimi grafigi simdilik kaldirildi (fonksiyon tanimi
+                    # duruyor, farkli bir grafik sekliyle - 3D SVG - istenirse
+                    # kolayca geri eklenebilir).
+
+                sig_color = SIG_COLORS.get(sig_cls, "#666")
+
+                # v2.0.3: Hacim trendi bilgisi (varsa)
+                _vol_html_ana = ""
+                if d.get("vol_trend", "YOK") != "YOK":
+                    _vt = d["vol_trend"]
+                    _vr = d.get("vol_ratio", 0.0)
+                    _adj = d.get("score_adj", 0)
+                    # v2.0.7.109 (Bahri'nin talebi, BULGS ornegi, 30 Temmuz
+                    # 2026): v2.0.7.108'de TEK renk (skor isaretine gore) hem
+                    # hacim yazisina hem skora uygulanmisti. Bahri "hacim
+                    # ARTIYOR yazisi yesil olmali (yon oldugu gibi kalsin),
+                    # skor kendi isaretiyle (-3 ise kirmizi) ayri boyansin"
+                    # dedi - haklı, ikisi farkli seyi anlatiyor (biri ham
+                    # hacim yonu, biri o yonun O TREND baglamindaki etkisi).
+                    # Artik IKI AYRI renk: hacim yazisi yon bazli (ARTIYOR=
+                    # yesil/AZALIYOR=kirmizi, oldugu gibi), skor kendi
+                    # isaretine gore (pozitif=yesil/negatif=kirmizi).
+                    _vol_clr = {"ARTIYOR": "#27ae60", "AZALIYOR": "#e74c3c", "NORMAL": "#7f8c8d"}.get(_vt, "#7f8c8d")
+                    _adj_clr = "#27ae60" if _adj > 0 else ("#e74c3c" if _adj < 0 else "#7f8c8d")
+                    _adj_str = f" <b style='color:{_adj_clr}'>({_adj:+d} skor)</b>" if _adj != 0 else ""
+                    _vol_html_ana = (
+                        f' | Hacim: <b style="color:{_vol_clr}">{_vt}</b> '
+                        f'<small>(5g/20g = {fmt_tr(_vr,2)})</small>{_adj_str}'
+                    )
+
+                # v2.0.3.2: Max DD cezasi bilgisi
+                _dd_html_ana = ""
+                if d.get("dd_adj", 0) != 0:
+                    _dd_val = d.get("max_dd")
+                    _dd_clr = "#e74c3c"
+                    _dd_html_ana = (
+                        f' | Max DD: <b style="color:{_dd_clr}">{fmt_tr(_dd_val,1)}%</b> '
+                        f'<b style="color:{_dd_clr}">({d["dd_adj"]:+d} skor)</b>'
+                    )
+
+                _trend_ana = "" if _kpl_ana else f"Trend: <b>{d['trend']}</b> &nbsp;|&nbsp; "
+                _macd_ana = "" if _kpl_ana else f" &nbsp;|&nbsp; MACD: <b>{fmt_tr(d['macd'],4)}</b>{_vol_html_ana}{_dd_html_ana}"
+                st.markdown(f"""
+                <div class="ts-card" style="border-left:5px solid {sig_color};padding:12px 18px;">
+                  <span class="ts-sig {sig_cls}">{sig_lbl}</span>
+                  <span style="color:#6c7a9c;font-size:12px;margin-left:14px">
+                    {_trend_ana}Optima Skor: <b>{disp_score_ana}/100</b>{_macd_ana}
+                  </span>
+                </div>""", unsafe_allow_html=True)
+
+                # v2.0.3.2: Teknik Gostergeler expander (v2.0.7.435: islem gormeyen hissede gizli)
+                if not _kpl_ana:
+                    render_teknik_gostergeler(d, float(sel_row_ana["Son_Fiyat"]))
+
+                if not d["hist"].empty:
+                    # v2.0.7.275/347/348: grafik artik "5y" degil, YUKARIDA
+                    # enrich() icin cekilen _hist_sel_ana'yi (kullanicinin
+                    # SECTIGI periyot) paylasiyor - bkz. yukaridaki v2.0.7.348
+                    # notu (guvenilirlik nedeniyle "her zaman 5y" GERI ALINDI).
+                    if _hist_sel_ana is None or _hist_sel_ana.empty:
+                        _hist_sel_ana = d["hist"]
+                    # v2.0.7.289: grafik, "Son_Fiyat" (zaten canli
+                    # tutulan) ile tamamlanip en guncel gunu/ani yansitir.
+                    _hist_sel_ana = _hist_canli_ile_tamamla(_hist_sel_ana, sel_row_ana.get("Son_Fiyat"), cat_ana)
+                    _hist_sel_ana = _fon_akisi_ekle(_hist_sel_ana, sel_row_ana)   # v2.0.7.442
+                    # v2.0.7.274/472: grafik + "Grafiği Yorumla" (grafik_panel.py; üç sayfada aynı)
+                    _GP.goster(render_candle_interactive, _hist_sel_ana, sel_ana, str(sel_row_ana.get("Kategori", "")),
+                               key=f"ana_{sel_ana}", varsayilan_gun=_PERIYOT_GUN_MAP.get(period_val, 90))
+                else:
+                    st.warning(f"{sel_ana} icin gecmis fiyat verisi yuklenemedi.")
+
+                # BIST ise temel analiz
+                if cat_ana == "BIST":
+                    st.divider()
+                    st.subheader("Temel Analiz")
+                    _kpl_ana = _kapali_mi(sel_row_ana)      # v2.0.7.435
+                    try:
+                        from kap_client import (fetch_kap_fundamentals,
+                                                fundamentals_to_display,
+                                                get_kap_url, temel_satiri)
+                        kap_url = get_kap_url(sel_ana)
+                        with st.spinner("Temel veriler yukleniyor..."):
+                            raw  = fetch_kap_fundamentals(sel_ana)
+                            _temel_k = temel_satiri(sel_row_ana)        # v2.0.7.381: Temel Skor girdileri (KAP oncelikli)
+                            disp = fundamentals_to_display(raw, _temel_k)
+                            if _kpl_ana:
+                                disp = _yahoo_ayikla(disp)       # v2.0.7.435
+                        pb = raw.get("pb_ratio"); pe = raw.get("pe_ratio")
+                        dy = raw.get("div_yield")
+                        # v2.0.7.79 (Bahri'nin talebi, YAYLA ornegi): Skor
+                        # Bilesimi paneli artik Master Skor'u BELIRLEYEN
+                        # AYNI fonksiyonlari kullanir - eskiden ekranda
+                        # gorunen "Teknik Skor" _d['score'] (0-100'e
+                        # normalize edilmis, DD/hacim dahil) idi ama "/70"
+                        # etiketliydi; "Temel Skor" da Master Skor'u hic
+                        # etkilemeyen ayri bir formuldu (kap_client.
+                        # score_from_fundamentals). Ikisi de artik tek
+                        # kaynaktan (_teknik_alt_skor/_temel_alt_skor).
+                        #
+                        # v2.0.7.105 - KRITIK DUZELTME (Bahri'nin bulgusu,
+                        # AKSEN ornegi, 29 Temmuz 2026): Teknik/Temel skorlar
+                        # CANLI (bu sayfa acilirken enrich()'in dondurdugu
+                        # anlik RSI/Ret1M/Vol + tam simdi KAP'tan cekilen
+                        # PB/PE/DY) ile hesaplaniyordu, ama Master Skor
+                        # asagida CSV'deki (worker.py'nin GECE hesapladigi,
+                        # hacim/DD ayari zaten gomulu) Optima_Skor'u
+                        # kullaniyordu. Iki farkli anda, iki farkli
+                        # kaynaktan hesaplanan sayilar yan yana konunca
+                        # "54+9=63 ama Master Skor 68" gibi aciklanamayan
+                        # farklar ortaya cikiyordu (54+9 CANLI, 68 GECEDEN
+                        # DONDURULMUS). Artik: CSV'de Optima_Skor varsa
+                        # Teknik/Temel de AYNI CSV satirinin dondurulmus
+                        # RSI/Ret1M/Vol/PB/PE/DY degerlerinden hesaplanir -
+                        # boylece uc sayi da HER ZAMAN ayni anin/kaynagin
+                        # urunu olur. (Hacim/DD ayari GECE'den Optima_Skor'a
+                        # gomulu oldugu icin Teknik+Temel toplami, Master
+                        # Skor'dan o ayar kadar farkli GORUNEBILIR - bu artik
+                        # celiskili degil, sadece ayri bir katman.)
+                        _precomp = sel_row_ana.get("Optima_Skor")
+                        if _precomp is not None and _precomp == _precomp:
+                            combined = float(_precomp)
+                            _csv_rsi  = _csv_alan(sel_row_ana, "RSI")
+                            _csv_ret1m = _csv_alan(sel_row_ana, "Ret1M")
+                            _csv_vol  = _csv_alan(sel_row_ana, "Vol")
+                            _csv_pb   = _csv_alan(sel_row_ana, "PB")
+                            _csv_pe   = _csv_alan(sel_row_ana, "PE")
+                            _csv_dy   = _csv_alan(sel_row_ana, "DY")
+                            teknik_skor = _teknik_alt_skor(
+                                _csv_rsi if _csv_rsi is not None else 50.0,
+                                _csv_ret1m if _csv_ret1m is not None else 0.0,
+                                _csv_vol if _csv_vol is not None else 30.0, **_skor_grubu(sel_row_ana))
+                            fund_skor = _temel_alt_skor(_csv_pb, _csv_pe, _csv_dy)
+                            # v2.0.7.107 (Bahri'nin talebi): hacim/DD ayari
+                            # artik Teknik Skor'un icine katlaniyor - ayri,
+                            # gorunmez bir katman olarak kalmiyor. Ayarin
+                            # kendisi CSV'deayri saklanmadigindan, artik
+                            # (Master Skor - Teknik - Temel) FARKI olarak
+                            # geri turetiliyor - bu fark matematiksel olarak
+                            # TAM OLARAK worker.py'nin uyguladigi hacim/DD
+                            # ayarina esittir (bkz. ATATP dogrulamasi,
+                            # 30 Temmuz 2026: 43+17=60, Master=65,
+                            # fark=+5 = "Hacim: ARTIYOR (+5 skor)" rozetiyle
+                            # birebir tutuyordu).
+                            teknik_skor = teknik_skor + (combined - teknik_skor - fund_skor)
+                        else:
+                            teknik_skor = _teknik_alt_skor(d["rsi"], d["ret1m"], d["vol"], **_skor_grubu(sel_row_ana))
+                            fund_skor = _temel_alt_skor(pb, pe, dy)
+                            tech_with_fund = optima_score(d["rsi"], d["ret1m"], d["vol"], True, pb, pe, dy, **_skor_grubu(sel_row_ana))
+                            _total_adj = d.get("total_adj", d.get("score_adj", 0))
+                            teknik_skor = teknik_skor + _total_adj
+                            combined = max(0, min(100, round(tech_with_fund + _total_adj, 1)))
+                        final_lbl, final_cls = get_signal_row(sel_row_ana, combined, d["rsi"], d["trend"], d.get("ma20_oran"))
+                        from kap_client import kaynak_notu
+                        st.caption(f"Kaynak: {kaynak_notu(raw, _temel_k)}")
+                        if _kpl_ana:
+                            st.caption(_GIZLENDI_NOTU)
+                        if kap_url: st.caption(f"[KAP Finansal Bilgiler Sayfasi]({kap_url})")
+                        ka, kb = st.columns([2, 1])
+                        with ka:
+                            rows_html = "".join(
+                                f"<tr><td>{k}</td><td><b>{v}</b></td></tr>"
+                                for k, v in disp.items())
+                            st.markdown(f'<table class="kap-table">{rows_html}</table>',
+                                        unsafe_allow_html=True)
+                        with kb:
+                            clr = SIG_COLORS.get(final_cls, "#666")
+                            st.markdown(f"""
+                            <div class="ts-card">
+                            <b>Skor Bilesimi</b><br><br>
+                            {_skor_bilesim_ic_html(_kpl_ana, teknik_skor, fund_skor, 'Temettu')}
+                            <hr style='border-color:#e0e8f4;margin:10px 0'>
+                            <small style='color:#6c7a9c'>Master Skor</small><br>
+                            <b style='font-size:30px;color:{clr}'>{combined}</b> <small>/100</small><br><br>
+                            <span class="ts-sig {final_cls}">{final_lbl}</span>
+                            </div>""", unsafe_allow_html=True)
+                    except Exception as e:
+                        st.warning(f"Temel analiz yuklenemedi: {e}")
 
 # ══════════════════════════════════════════════════════════════
 # PORTFÖYÜM

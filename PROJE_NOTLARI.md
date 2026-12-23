@@ -9604,3 +9604,7 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 - Neden: cizim acikken fiyat ekseni en uctaki etikete kadar genisliyor, altta ve ustte yalniz fiyatin %1'i kadar bosluk kaliyordu; dar aralikli grafikte bu yarim yazi satirindan az.
 - Cozum: cizim varken bosluk en az gorunen araligin %5'i (app.py gorunenYAraligiHesapla; cizim yokken eksen degismedi). grafik_cizim._etiket_izleri etiketleri ust uctan da sinirlar, sigmiyorsa araliklarini daraltir. Etiket araligi (ETIKET_ARA) %5'ten %6,5'e cikti: MA/Bollinger ekseni genisletince yazilar birbirine degiyordu.
 - Dogrulama: gercek tarayicida 15 yontem acik 9 ornek grafik; once 5'inde kesilen etiket vardi, sonra hic yok. test_grafik_yontem'e madde eklendi.
+
+## v2.0.7.474 - Ana Sayfa duzeni: pasta grafikleri tablonun altinda, varlik analizi en altta (23 Aralik 2026, dal ana-sayfa-duzen)
+- Bahri: "alttaki piechartlar secilen varligin analizinin devami gibi icice duruyor". Kategori Dagilimi ve Optima Skor Bilesimi (aciklamalariyla) TOPLAM satirinin hemen altina alindi; secilen varligin analizi en altta, kalin lacivert cizginin altinda (AV'deki duzen). Kod blogu yalniz yer degistirdi, hesap ayni.
+- Bahri ayrica: AV'deki 8 butce dagilim yontemi TV'de yok; TV icin ayri geri test istegi degerlendiriliyor (AV sonucu TV'ye tasinmaz: Trend-Risk TV'de uc donemde de artida, AV'de ortalamada ekside).
