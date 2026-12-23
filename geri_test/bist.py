@@ -5,7 +5,7 @@ def tek(t):
     son="bos"
     for n in range(2):
         try:
-            h=bp.Ticker(t).history(start="2023-10-01",end="2026-12-23")
+            h=bp.Ticker(t).history(start="2021-10-01",end="2026-12-23")
             if h is not None and len(h): return t,h
         except Exception as e: son=f"{type(e).__name__}: {str(e)[:80]}"
         time.sleep(1)

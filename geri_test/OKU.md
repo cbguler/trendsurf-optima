@@ -3,3 +3,4 @@ Dosyalari /tmp/bt altina kopyalayip sirayla: cek.py piyasa (doviz, kripto), bist
 Yollar: TV deposu /home/claude/trendsurf-optima, agirlik hesabi icin AV deposu /home/claude/trendsurf-optima-de (de_optimizasyon.agirliklar).
 KUME A: tum fonlar; B: Eylul 2026 krizinde kapanan 135 fon haric; C: B ve serbest fonlar haric.
 2024 eki: cek24.py (piyasa, tefas: Ekim/Aralik 2022'den itibaren) -> hazirla.py -> hedef.py -> kos24.py BA.
+2023 eki: cek23.py (Ekim/Aralik 2021'den itibaren), bist.py (Mayis 2019'dan) -> hazirla.py -> KUME=B hedef.py -> kos23.py.

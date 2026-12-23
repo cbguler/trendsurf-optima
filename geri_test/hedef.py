@@ -65,7 +65,7 @@ def gun(i):
     return i,c
 if __name__=="__main__":
     import multiprocessing as mp
-    bas=int(np.searchsorted(tak,pd.Timestamp("2023-12-28"))); idx=list(range(bas,len(tak)-1))
+    bas=int(np.searchsorted(tak,pd.Timestamp("2022-12-28"))); idx=list(range(bas,len(tak)-1))
     if len(sys.argv)>1: idx=idx[::int(sys.argv[1])]
     with mp.get_context("fork").Pool(2) as p: H=dict(p.imap_unordered(gun,idx,chunksize=4))
     pickle.dump(H,open("/tmp/bt/hedef_"+KM+".pkl","wb")); print("gun",len(H)); k=max(H); print({a:[(tic[z],round(w,2)) for z,w in b][:10] for a,b in H[k].items() if isinstance(a,tuple)}); print(H[k]["havuz"],H[k]["rf"])

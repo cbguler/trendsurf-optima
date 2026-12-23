@@ -9626,3 +9626,12 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 - 3 YIL (1.1.2024 - 22.12.2026, kriz dahil): Trend-Risk %187; Maks. Sharpe %218; Esit Agirlik %244; Risk Paritesi %220; Min. Varyans %216; Kategorik %114; Optimal %44; Saf Optima -%22; para piyasasi fonu %254; BIST 100 %46.
 - SONUC DEGISTI: Trend-Risk'in ustunlugu 2025-2026'ya ozgu (o donemde para piyasasini pencerelerin %73'unde, 2024'te %12'sinde gecti). Uc yilda hicbir yontem para piyasasi fonunu guvenilir bicimde gecmedi. Kapanan fonlar dahilken de (KUME A) ayni.
 - Onceki tablodaki kucuk farklar (or. Optimal kriz -%18,0 -> -%16,4) yas kademesinin gercek tarihlerle hesaplanmasindan.
+
+## GERI TEST 3 EKI: 2023 yilinin tamami, YUKSEK risk (23 Aralik 2026; Bahri'nin istegi)
+- Ayni kurallar, 30.000 TL, 10 varlik. Testler veritabanina BAGLANMAZ. Risk ayari yalniz Trend-Risk, Optimal ve Kategorik'i etkiler.
+- 2023 TAM YIL (Yuksek; parantezde en cok kazandiran varlik cikarilinca): Trend-Risk %115,9 (%43,2); Kategorik %130,5 (%109,6); Optimal %94,8 (%62,5); Saf Optima %100,1 (%71,3); Esit Agirlik %36,3; Maks. Sharpe %35,8; Min. Varyans %35,5; Risk Paritesi %35,1. Kiyas: para piyasasi fonu %34,3; gram altin %78,7; dolar %58,0; BIST 100 %35,6; ENAG %127,21. Orta risk: Trend-Risk %130,7, Optimal %117,1, Kategorik %100,2.
+- OCAK 2023 - AGUSTOS 2026, 159 adet 6 aylik pencere (Yuksek; ortanca / en kotu / para piyasasini gecme): Trend-Risk %34,2 / -%7,6 / %73; Optimal %17,8 / -%11,1 / %38; Kategorik %17,6 / -%19,1 / %42; Maks. Sharpe %21,9 / %13,0 / %20; Saf Optima %9,6 / -%35,7 / %34. Para piyasasi fonu %23,7.
+- 4 YIL KESINTISIZ (1.1.2023 - 22.12.2026, kriz dahil, Yuksek): Trend-Risk %587; Kategorik %583; Esit Agirlik %381; Risk Paritesi %323; Maks. Sharpe %315; Min. Varyans %311; Optimal %242; Saf Optima %114; para piyasasi fonu %370; gram altin %443; BIST 100 %98.
+- KIRILGANLIK: Optimal/Kategorik sonuclari kucuk veri farkina cok duyarli: yas kademesi 2021 verisiyle duzeltilince Kategorik (Orta) 2024 sonucu %61,4'ten %39,6'ya indi (Trend-Risk ve klasik yontemler degismedi). Bu iki yontemin tek donem rakamina guvenilmez.
+- 2023'te bugunku listeden yalniz 67 kripto ve 486 hisse vardi; sonradan listeden cikanlar yok (sagkalim yanliligi, 2023'te daha buyuk).
+- GORUNUM: Trend-Risk faizin dusuk oldugu/piyasanin yukseldigi donemlerde one geciyor (2023, 2025-26), yuksek faizli 2024'te ve krizde geride. Siradaki oneri: piyasa filtresi; 2023-2024'te ayarla, 2025-2026'da sina.
