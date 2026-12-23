@@ -9635,3 +9635,10 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 - KIRILGANLIK: Optimal/Kategorik sonuclari kucuk veri farkina cok duyarli: yas kademesi 2021 verisiyle duzeltilince Kategorik (Orta) 2024 sonucu %61,4'ten %39,6'ya indi (Trend-Risk ve klasik yontemler degismedi). Bu iki yontemin tek donem rakamina guvenilmez.
 - 2023'te bugunku listeden yalniz 67 kripto ve 486 hisse vardi; sonradan listeden cikanlar yok (sagkalim yanliligi, 2023'te daha buyuk).
 - GORUNUM: Trend-Risk faizin dusuk oldugu/piyasanin yukseldigi donemlerde one geciyor (2023, 2025-26), yuksek faizli 2024'te ve krizde geride. Siradaki oneri: piyasa filtresi; 2023-2024'te ayarla, 2025-2026'da sina.
+
+## GERI TEST 4: piyasa filtresi (23 Aralik 2026, Trend-Risk, YUKSEK risk) - REDDEDILDI
+- Fikir: BIST 100 zayifken yeni hisse/kripto alma (ya da eldekini de sat), para para piyasasi fonunda beklesin. 30 kural: esik = endeks 20/50/100/200 gunluk ortalamasinin altinda ya da 3 aylik getirisi para piyasasi fonunun altinda; eylem = alma / sat; kripto = BIST 100'e bagli / Bitcoin'in kendi ortalamasi / serbest.
+- YONTEM: olcut onceden sabit (2023-2024'te baslayan-biten 75 adet 6 aylik pencerenin ortancasi); secim yalniz bununla; sonra 2025-2026 (74 pencere, kriz dahil) acildi.
+- SONUC: secilen kural (20 gun / sat / Bitcoin) egitimde %33,7 (filtresiz %26,7), sinamada %15,9 (filtresiz %38,0). 30 kuralin yalniz 5'i sinamada filtresizden iyi; egitim ve sinama siralamasi arasinda iliski yok (Spearman 0,08). Yani 2023-2024 basarisi gelecegi gostermiyor.
+- "Endeks 100 gunluk ortalamanin altindayken alma" sinamada %42,2 / en kotu -%3,3 (filtresiz %38,0 / -%16,4), krizde -%24,5 (filtresiz -%34,4), ama 2024'te %39,0 (filtresiz %50,9). Bunu sonucu gordukten sonra secmek gecmise uydurma olurdu; uygulanmadi.
+- KARAR ONERISI: uygulamaya filtre eklenmesin. Kod: geri_test/filtre.py, filtre2.py, filtre3.py.

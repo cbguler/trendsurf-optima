@@ -11,7 +11,7 @@ OBS,M20=(G["obs"]==1)&~V["kilit"],G["m20"]
 vl=pd.read_csv("/home/claude/trendsurf-optima/fon_satis_valor.csv").set_index("kod").satis_valor_gun
 VAL=np.array([2 if k=="BIST" else int(vl.get(t,2)) if k=="TEFAS" else 0 for k,t in zip(kat,tic)])
 MAL=np.array([{"BIST":.002,"KRIPTO":.002,"DOVIZ":.005,"MADEN":.01,"TEFAS":0.0}[k] for k in kat])
-def sim(y,bas,bit,kume="B",ser=30000.0,mv=10,valor=True,maliyet=True,park=True,haric=(),sat=.98,tavan=.40,iz=False,limit=True,fongec=False,kota=True):
+def sim(y,bas,bit,kume="B",ser=30000.0,mv=10,valor=True,maliyet=True,park=True,haric=(),sat=.98,tavan=.40,iz=False,limit=True,fongec=False,kota=True,filtre=None,sattir=False):
     F=lambda i,k: C[min(i+1,len(C)-1),k] if (fongec and FON[k]) else C[i,k]
     H=HA[kume]
     g=[i for i in range(1,len(tak)) if pd.Timestamp(bas)<=tak[i]<=pd.Timestamp(bit) and i-1 in H]
@@ -20,13 +20,14 @@ def sim(y,bas,bit,kume="B",ser=30000.0,mv=10,valor=True,maliyet=True,park=True,h
     for i in g:
         n+=sum(b for t,b in bek if t<=i); bek=[x for x in bek if x[0]>i]; sg=set()
         for k in list(poz):
-            if OBS[i,k] and not (limit and TABANDA[i,k]) and M20[i-1,k]==M20[i-1,k] and M20[i-1,k]<sat:
+            kapa=sattir and filtre is not None and kat[k] in filtre and filtre[kat[k]][i-1]
+            if OBS[i,k] and not (limit and TABANDA[i,k]) and (kapa or (M20[i-1,k]==M20[i-1,k] and M20[i-1,k]<sat)):
                 a,m=poz.pop(k); b=a*F(i,k)*(1-(MAL[k] if maliyet else 0)); sg.add(k); isl.append((i,"SAT",k,a,C[i,k],b-a*m))
                 if valor and VAL[k]: bek.append((i+VAL[k],b))
                 else: n+=b
         T=deg(i); bos=mv-len(poz)
         if bos>0:
-            h=[(k,w) for k,w in H[i-1][y] if k not in poz and k not in sg and k not in haric and OBS[i,k] and not (limit and TAVANDA[i,k])]
+            h=[(k,w) for k,w in H[i-1][y] if k not in poz and k not in sg and k not in haric and OBS[i,k] and not (limit and TAVANDA[i,k]) and not (filtre is not None and kat[k] in filtre and filtre[kat[k]][i-1])]
             if kota and (y[0] in ("trend_risk","kuresel","kategori_guvenceli") or y[1].startswith("kat_")):      # kategori yeri dolu ise ayni kategoriden yeni varlik alinmaz (uygulamadaki yer dagilimi)
                 q={}; el={}
                 for k,w in H[i-1][y]: q[kat[k]]=q.get(kat[k],0)+1
