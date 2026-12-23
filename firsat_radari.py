@@ -359,7 +359,8 @@ def tara_fx_maden_kripto(df_uni):
         try:
             _h = _bp_zaman_asimili(lambda code=code: bp.FX(code).history(period="3mo", interval="1d"),
                                     etiket=f"DOVIZ:{t}")
-            _skorla(t, "DOVIZ", _close_from(_h))
+            import kur_birimi
+            _skorla(t, "DOVIZ", kur_birimi.seri(t, _close_from(_h)))      # v2.0.7.476: yen gunluk birimi
         except Exception:
             continue
 

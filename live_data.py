@@ -244,24 +244,12 @@ def _kripto_bp_code(ticker: str) -> str:
     return f"{t}TRY"
 
 
-# canlidoviz.com Japon Yen'ini "100 Japon Yeni" basina TL olarak yayinliyor
-# (borsapy source: _providers/canlidoviz.py satir 40 yorumu: '100 Japon Yeni').
-# Bizim CSV ve UI 'per 1 yen' kullaniyor (0.2870 TL/yen gibi). Bu yuzden
-# JPYTRY icin borsapy degerini 100'e bolmemiz gerekiyor. Diger 64 para
-# birimi per-1 oldugu icin sadece JPY ozel davranis ister.
-_PER_N_UNITS = {
-    "JPYTRY": 100.0,
-}
+import kur_birimi as _kb      # v2.0.7.476: yen kotasyonu bazi gunler 100, bazi gunler 1 yen; birim her fiyat icin ayri belirlenir
 
 
 def _normalize_fx_price(ticker: str, price: float) -> float:
     """canlidoviz.com'un 'per N birim' konvansiyonunu CSV/UI 'per 1' formatina cevir."""
-    if price is None:
-        return None
-    divisor = _PER_N_UNITS.get(ticker.upper())
-    if divisor and divisor != 1.0:
-        return float(price) / divisor
-    return float(price)
+    return _kb.fiyat(ticker, price)
 
 
 # ----------------------------------------------------------------------------
@@ -1088,8 +1076,7 @@ def get_fx_history(ticker: str, period: str = "1mo") -> pd.DataFrame:
 
     Capraz kur (cross-rate) matematigi YOK - canlidoviz.com'dan dogrudan
     TRY cifti aliniyor. Bos donerse cagiran yfinance fallback uygulamali.
-    JPYTRY icin canlidoviz 'per 100 yen' verdigi icin tum OHLC degerleri
-    100'e bolunur (per 1 yen format'ina cevirmek icin).
+    JPYTRY: canlidoviz bazi gunler 100, bazi gunler 1 yen kotasyonu verir; kur_birimi her gunu 1 yene cevirir.
     """
     if not BORSAPY_OK:
         return pd.DataFrame()
@@ -1099,13 +1086,7 @@ def get_fx_history(ticker: str, period: str = "1mo") -> pd.DataFrame:
     try:
         h = _borsapy_zaman_asimili(lambda: bp.FX(bp_code).history(period=period, interval="1d"), timeout=10)
         out = _normalize_ohlc(h)
-        if not out.empty:
-            divisor = _PER_N_UNITS.get(ticker.upper())
-            if divisor and divisor != 1.0:
-                # v2.0.3: Volume varsa o satiri bolme (sadece OHLC bolunmeli)
-                ohlc_cols = [c for c in ["Open","High","Low","Close"] if c in out.columns]
-                out[ohlc_cols] = out[ohlc_cols] / divisor
-        return out
+        return _kb.ohlc(ticker, out)      # v2.0.7.476: gunluk birim (hacme dokunmaz)
     except Exception:
         return pd.DataFrame()
 

@@ -9645,3 +9645,8 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 
 ## v2.0.7.475 - Trend-Risk aciklamasi (23 Aralik 2026, dal strateji-metni)
 - Bahri'nin onayi: menudeki "Geri testlerde en tutarli sonucu veren yontemdir" cumlesi yerine "2023-2026 testlerinde toplamda en cok kazandiran yontemdir; 2024'te ve 2026 krizinde para piyasasi fonunun gerisinde kalmistir." Abone el kitabi 3.3 de guncellendi. Hesap ve varsayilan degismedi. AV yontemleri TV'ye EKLENMEDI, piyasa filtresi EKLENMEDI (GERI TEST 3-4).
+
+## v2.0.7.476 - Japon yeni kotasyon birimi (23 Aralik 2026, dal yen-birimi)
+- Bulgu (geri testte): canlidoviz yeni genellikle 100 yen, bazi gunler 1 yen uzerinden veriyor. Grafik/canli fiyat her gunu 100'e boldugu icin son 1 yilda 9 sahte sicrama vardi; gece worker'i ve radar hic bolmedigi icin tablo 31,90, detay 0,319 gosteriyordu ve boyle bir gun son 3 aya duserse sahte ~%9.900 getiri uretebilirdi.
+- Cozum: `kur_birimi.py` (tek kaynak). Her fiyatin birimi kendi degerinden belirlenir (> 3 TL ise 100 yen), 1 yene cevrilir; live_data (canli + grafik), worker ve firsat_radari ayni fonksiyonu kullanir. Yalniz JPYTRY; diger 62 kur degismez.
+- Gercek veriyle: 1 yilda en buyuk gunluk degisim %2,3, 5 yilda %7,4 (sahte sicrama yok). Tablodaki yen fiyati ilk gece guncellemesinden sonra 0,32 TL gorunur. Test: test_kur_birimi.py 6.

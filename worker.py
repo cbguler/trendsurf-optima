@@ -2034,7 +2034,8 @@ def build():
                 hist = fx.history(period="3mo")
             if hist is None or hist.empty or "Close" not in hist.columns:
                 return None
-            col = hist["Close"].dropna()
+            import kur_birimi
+            col = kur_birimi.seri(kod, hist["Close"].dropna())      # v2.0.7.476: yen 1 birime cevrilir (canli fiyat ve grafikle ayni)
             if len(col) < 15:
                 return None
             fiyat = round(float(col.iloc[-1]), 6)
@@ -2086,7 +2087,8 @@ def build():
             # gecmis veri yok, notr kalir; bu bir hata degil).
             _tg_kod = _DOVIZ_TRUNCGIL_KOD.get(t, _cd_kod)
             if _tg_kod and _tg_kod in truncgil_doviz:
-                p = truncgil_doviz[_tg_kod]
+                import kur_birimi
+                p = kur_birimi.fiyat(t, truncgil_doviz[_tg_kod])
                 rsi, ret, vol_v = 50.0, 0.0, 15.0
                 # _gecmis_veri_var = False (zaten baslangic degeri)
         if p > 0:
