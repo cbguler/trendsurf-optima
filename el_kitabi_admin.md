@@ -471,6 +471,9 @@ kendi cron throttling'i aşılır.
 | firsat_radari.yml           | Fırsat Radarı taraması + keep-alive | ~15 dk cron-job.org; yedek GitHub cron 20 dk   |
 | update_tefas_evening.yml    | TEFAS akşam NAV güncellemesi        | TRT 20:00 (yedek 20:30) GitHub cron            |
 | health_check.yml            | Veri akışı sağlık kontrolü          | Her 30 dakika (GitHub cron)                    |
+| deneme_sinyal.yml           | Deneme portföyünün 3 aylık listesi  | Ocak/Nisan/Temmuz/Ekim'in 1'i ve 2'si (GitHub cron) |
+
+**Deneme Portföyleri (v2.0.7.477):** Gerçek para olmadan iki kural (Trend-Risk Yüksek ve "Ucuz + Yükselişte + Az Oynak") 30.000 TL'yle ileriye dönük izlenir. Sayfa yalnız yöneticiye görünür. Günlük hesap, gece çalışan update_data.yml'in son adımıdır; kurallar deneme sürerken değiştirilmez.
 
 ## 4.5 Güvenlik Notları
 
@@ -528,6 +531,7 @@ kendi cron throttling'i aşılır.
 | intraday_scores | Fırsat Radarı gün içi skorları (kategori bazlı updated_at ile)        |
 | radar_alerts    | Radar alarm günlük dedupe kaydı (ON CONFLICT)                         |
 | ipo_valuations  | Halka Arz değerleme kalıcı katmanı (v2.0.6.4, null dolu değeri ezmez) |
+| deneme_*        | Deneme portföyleri: durum, günlük değer, işlemler, 3 aylık liste      |
 
 <table>
 <colgroup>

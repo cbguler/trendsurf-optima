@@ -30,6 +30,7 @@ def bilanco():
                 w=K22[t]; v={k:w.get(k) for k in v}
                 if g!="XI_29": v["3D"]=v["3DF"]=v["4C"]=v["B"]=v["3C"]=None
             elif q[1]==12 and q in E and ends: v={k:(x/E[q] if x is not None else None) for k,x in v.items()}
+            elif q==(2025,12) and ends and (2026,9) in d: v={k:(x/1.24317 if x is not None else None) for k,x in v.items()}   # Is Yatirim yil icinde gecen yil sonunu bugunku satin alma gucune ceviriyor (BIMAS/MGROS/EKSUN KAP ile dogrulandi)
             elif q[1]<12:
                 k=ks.get(q,1.); a=z.get("2OCF") or z.get("2OV")
                 for c in("3C","3D","3DF","4C"): v[c]=v[c]/k if v[c] is not None else None
@@ -45,7 +46,7 @@ def bilanco():
                 a=F.get((t,y-1,12)); b=F.get((t,y-1,p))
                 if not a or not b: x=np.nan
                 else:
-                    i1=C[(y,p)]/C[(y-1,12)] if v["ends"] and y>=2024 else 1; i2=C[(y,p)]/C[(y-1,p)] if v["ends"] and y>=2024 else 1
+                    i1=(1.24317 if (y,p)==(2026,9) else C[(y,p)]/C[(y-1,12)]) if v["ends"] and y>=2024 else 1; i2=C[(y,p)]/C[(y-1,p)] if v["ends"] and y>=2024 else 1
                     x=v[c]+a[c]*i1-b[c]*i2
             w["T"+c]=x
         b=F.get((t,y-1,p)); mj=lambda q:q["3DF"]/q["3C"] if q and q["3C"]>0 else np.nan

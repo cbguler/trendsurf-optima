@@ -1308,9 +1308,16 @@ def _init_db_bir_kez():
     # v2.0.7.342: yeni tablolar olusturulurken AYNI ANDA RLS'e eklendi -
     # v2.0.7.333'teki guvenlik acigi (yeni tablo olusturulup bu listeye
     # eklenmeyi UNUTMA) burada TEKRARLANMAMASI icin.
+    # v2.0.7.477: deneme portfoyleri (gercek para yok; tanimlar deneme_portfoy.SQL, gece isi ile AYNI). RLS listesinde;
+    # PostgREST izni (grant) BILEREK verilmedi: uygulama ve gece isi dogrudan Postgres baglantisi kullanir.
+    from deneme_portfoy import SQL as _DENEME_SQL
+    for _q in _DENEME_SQL:
+        c.execute(_q)
+
     for _rls_tablo in ("piyasa_tedbir_tespit", "piyasa_tedbir_listesi",
                        "spk_bulten_islenmis", "tefas_fiyat_gecmisi",
-                       "kap_risk_uyari", "kap_risk_bildirim", "msci_duyuru"):
+                       "kap_risk_uyari", "kap_risk_bildirim", "msci_duyuru",
+                       "deneme_durum", "deneme_gun", "deneme_islem", "deneme_sinyal"):
         try:
             c.execute(f"ALTER TABLE {_rls_tablo} ENABLE ROW LEVEL SECURITY")
         except Exception as _e:

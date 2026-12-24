@@ -1,0 +1,119 @@
+# -*- coding: utf-8 -*-
+"""v2.0.7.477: deneme portfoyu motoru, liste hesabi ve ENAG cizgisi (ag/DB gerektirmez). Calistir: python3 test_deneme_portfoy.py"""
+import datetime as D
+import sys
+
+import numpy as np
+import pandas as pd
+
+import deneme_portfoy as dp
+import deneme_sinyal as ds
+
+N = [0]
+
+
+def ok(c, m):
+    if not c:
+        print("BASARISIZ:", m)
+        sys.exit(1)
+    N[0] += 1
+
+
+yakin = lambda a, b, t=1e-6: abs(a - b) <= t * max(1, abs(b))
+VAL = lambda k: 2 if k.startswith("BIST|") else 0
+
+# --- calisma gunu
+ok(dp.calisma_gunu(D.datetime(2027, 1, 5, 2, 10)) == "2027-01-04", "02:10 -> onceki gun")
+ok(dp.calisma_gunu(D.datetime(2027, 1, 5, 9, 50)) == "2027-01-04", "gecikmis is -> yine onceki gun")
+ok(dp.calisma_gunu(D.datetime(2027, 1, 5, 11, 0)) is None, "seans icinde calismaz")
+ok(dp.calisma_gunu(D.datetime(2027, 1, 5, 20, 0)) == "2027-01-05", "aksam -> ayni gun")
+
+# --- Trend-Risk: onceki gunun karari, tavan, kategori yeri, valor, masraf
+d = dp.yeni_durum("t")
+d["emir"] = {"karar": "2027-01-04", "sat": [], "hedef": [{"k": f"BIST|A{i}", "ad": f"A{i}"} for i in range(5)] +
+             [{"k": f"TEFAS|F{i}", "ad": f"F{i}"} for i in range(5)]}
+f = {h["k"]: {"f": 10.0} for h in d["emir"]["hedef"]}
+ok(dp.trend_risk_isle(d, "2027-01-04", f, VAL) == [], "karar gunu islem yapilmaz")
+f["BIST|A0"]["tavan"] = True
+isl = dp.trend_risk_isle(d, "2027-01-05", f, VAL)
+ok(len(isl) == 9 and "BIST|A0" not in d["poz"], "tavandaki hisse alinmaz")
+ok(d["emir"] is None, "karar bir kez kullanilir")
+bist = [x for x in isl if x["k"].startswith("BIST")]
+ok(yakin(dp.toplam(d), 30000 - sum(x["masraf"] for x in isl)), "toplam = 30.000 - masraf")
+ok(yakin(bist[0]["masraf"], bist[0]["tutar"] * .002) and isl[-1]["masraf"] == 0, "masraf oranlari")
+dp.degerle(d, "2027-01-06", {"BIST|A1": {"f": 11.0}})
+ok(yakin(d["poz"]["BIST|A1"]["deger"], bist[0]["tutar"] * 1.1), "fiyat artisi")
+d["emir"] = {"karar": "2027-01-06", "sat": ["BIST|A1", "TEFAS|F0"], "hedef": []}
+nakit = d["nakit"]
+isl = dp.trend_risk_isle(d, "2027-01-07", {"BIST|A1": {"f": 11.0}, "TEFAS|F0": {"f": 10.0}}, VAL)
+ok(len(isl) == 2 and len(d["bekleyen"]) == 1 and d["bekleyen"][0][0] == "2027-01-11", "BIST parasi T+2 is gunu (Per -> Pzt)")
+ok(yakin(d["nakit"] - nakit, isl[1]["tutar"]), "fon parasi ayni gun (valor 0)")
+dp.degerle(d, "2027-01-11", {})
+ok(not d["bekleyen"], "valor gunu nakde gecer")
+d["emir"] = {"karar": "2027-01-11", "sat": ["BIST|A2"], "hedef": []}
+ok(dp.trend_risk_isle(d, "2027-01-12", {"BIST|A2": {"f": 9.0, "taban": True}}, VAL) == [], "tabandaki hisse satilmaz")
+d["emir"] = {"karar": "2027-01-12", "sat": [], "hedef": [{"k": "BIST|A2", "ad": ""}, {"k": "BIST|B1", "ad": ""}]}
+ok(dp.trend_risk_isle(d, "2027-01-13", {"BIST|B1": {"f": 5.0}, "BIST|A2": {"f": 5.0}}, VAL) == [], "BIST yeri doluysa yeni hisse alinmaz")
+
+# --- bolunme ve temettu: duzeltilmis seri
+p = dp.yeni_durum("u")
+dp._al(p, "2027-01-05", "BIST|X", "X", 100.0, 10, [], "")
+dp.degerle(p, "2027-01-06", {"BIST|X": {"f": 104.0, "duz": {"2027-01-04": (98.0, 98.0)}}})
+ok(yakin(p["poz"]["BIST|X"]["deger"], 1040), "Is Yatirim gunu henuz yok: ham fiyat")
+dp.degerle(p, "2027-01-07", {"BIST|X": {"f": 52.0, "duz": {"2027-01-05": (50.0, 100.0), "2027-01-06": (52.0, 104.0), "2027-01-07": (52.0, 52.0)}}})
+ok(yakin(p["poz"]["BIST|X"]["deger"], 1040), "%100 bedelsiz deger degistirmez")
+dp.degerle(p, "2027-01-08", {})
+ok(yakin(p["poz"]["BIST|X"]["deger"], 1040), "fiyat yoksa deger ayni kalir")
+
+# --- 3 aylik liste
+u = dp.yeni_durum("u")
+s = {"donem": "2027-01", "gun": "2026-12-31", "liste": [{"ticker": f"H{i}"} for i in range(20)]}
+f = {f"BIST|H{i}": {"f": 10.0} for i in range(20)}
+f["BIST|H3"]["tavan"] = True
+ok(dp.ucuz_yukselen_isle(u, "2026-12-31", f, s) == [], "sinyal gunu islem yok")
+isl = dp.ucuz_yukselen_isle(u, "2027-01-04", f, s)
+ok(len(u["poz"]) == 10 and "BIST|H3" not in u["poz"] and "BIST|H10" in u["poz"], "tavandaki atlanir, siradaki alinir")
+ok(max(p["deger"] for p in u["poz"].values()) - min(p["deger"] for p in u["poz"].values()) < 1e-6, "esit pay")
+ok(u["nakit"] >= 0 and u["nakit"] < 150, "nakit eksiye dusmez")
+ok(dp.ucuz_yukselen_isle(u, "2027-01-05", f, s) == [], "ayni donemde ikinci islem yok")
+s2 = {"donem": "2027-04", "gun": "2027-03-31", "liste": [{"ticker": f"H{i}"} for i in range(1, 11)] + [{"ticker": "H12"}]}
+f = {k: {"f": 12.0} for k in f}
+f["BIST|H0"] = {"f": 8.0, "taban": True}
+dp.degerle(u, "2027-04-01", f)
+T = dp.toplam(u)
+isl = dp.ucuz_yukselen_isle(u, "2027-04-01", f, s2)
+ok(u["kalan"] == ["BIST|H0"] and "BIST|H0" in u["poz"], "tabandaki hisse bekler")
+ok("BIST|H3" in u["poz"] and u["nakit"] >= -1e-6, "yeni giren alindi, nakit eksi degil")
+ok(yakin(dp.toplam(u), T - sum(x["masraf"] for x in isl)), "yenilemede deger yalniz masraf kadar azalir")
+dp.ucuz_yukselen_isle(u, "2027-04-02", {"BIST|H0": {"f": 8.0}}, s2)
+ok("BIST|H0" not in u["poz"] and u["kalan"] == [], "ertesi gun satilir")
+
+# --- para piyasasi carpani
+ok(yakin(dp.ppf_carpani({c: 1.0 for c in "abcdef"}, {**{c: 1.001 for c in "abcde"}, "f": 9.0}), 1.001), "aykiri fon atilir")
+ok(dp.ppf_carpani({}, {"a": 1.0}) == 1.0, "ilk gun carpani 1")
+
+# --- sinyal donemi ve son 12 ay
+ok(ds.sinyal_donemi(D.date(2027, 1, 1)) == ("2027-01", D.date(2026, 12, 31)), "ocak donemi")
+ok(ds.sinyal_donemi(D.date(2027, 4, 2)) == ("2027-04", D.date(2027, 3, 31)), "nisan donemi")
+ok(ds.sinyal_donemi(D.date(2027, 2, 1)) is None and ds.sinyal_donemi(D.date(2026, 10, 1)) is None, "donem disi")
+ok(ds.ceyrekler(D.date(2026, 12, 31), 3) == [(2026, 12), (2026, 9), (2026, 6)], "ceyrekler yil sonu")
+ok(ds.ceyrekler(D.date(2027, 3, 31), 2) == [(2027, 3), (2026, 12)], "ceyrekler mart sonu")
+z = {(2026, 9): {"3Z": 30., "3DF": 40., "4C": 5., "2O": 100., "2AA": 10., "2BA": 20.}, (2025, 12): {"3Z": 50., "3DF": 60., "4C": 9.},
+     (2025, 9): {"3Z": 35., "3DF": 41., "4C": 4.}}
+o = ds.oniki_aylik("XI_29", z, (2026, 9))
+ok((o["T3Z"], o["T3DF"], o["T4C"], o["borc"]) == (45., 59., 10., 30.), "son 12 ay")
+o = ds.oniki_aylik("UFRS", z, (2026, 9))
+ok(o["T3Z"] == 45. and np.isnan(o["T3DF"]) and np.isnan(o["borc"]), "bankada yalniz net kar ve ozkaynak")
+
+# --- ENAG cizgisi: yalniz aciklanan tam aylar
+import types  # noqa: E402
+sys.modules.setdefault("streamlit", types.ModuleType("streamlit"))
+import deneme_sayfa as sy  # noqa: E402
+o, ay = sy.enag_serisi({"2027-01": 5.0, "2027-02": 3.0}, "2027-01-04", "2027-02-20")
+ok(len(o) == 2 and yakin(o[-1][1], 31500) and ay == "Ocak 2027", "bitmemis ay yazilmaz")
+o, ay = sy.enag_serisi({"2027-01": 5.0}, "2027-01-04", "2027-03-20")
+ok(len(o) == 2, "aciklanmamis ay yazilmaz")
+v, g, dus = sy.ozet([30000, 33000, 29700])
+ok(yakin(g, -1) and yakin(dus, -10), "getiri ve en buyuk dusus")
+ok(sy._sonraki_yenileme(D.date(2027, 1, 5)) == "Nisan 2027" and sy._sonraki_yenileme(D.date(2027, 11, 5)) == "Ocak 2028", "sonraki yenileme")
+print(f"test_deneme_portfoy: {N[0]} kontrol gecti")
