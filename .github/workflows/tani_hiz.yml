@@ -1,17 +1,17 @@
-name: tani deneme
+name: tani hiz
 on:
   push:
     branches: [tani-deneme]
 jobs:
   t:
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install --quiet pandas numpy requests psycopg2-binary
-      - run: python deneme_sinyal.py --dene 2026-11-30
+      - run: pip install --quiet pandas numpy requests psycopg2-binary borsapy
+      - run: python tani_hiz.py
         env:
           PYTHONUNBUFFERED: "1"
