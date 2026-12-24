@@ -116,4 +116,25 @@ ok(len(o) == 2, "aciklanmamis ay yazilmaz")
 v, g, dus = sy.ozet([30000, 33000, 29700])
 ok(yakin(g, -1) and yakin(dus, -10), "getiri ve en buyuk dusus")
 ok(sy._sonraki_yenileme(D.date(2027, 1, 5)) == "Nisan 2027" and sy._sonraki_yenileme(D.date(2027, 11, 5)) == "Ocak 2028", "sonraki yenileme")
+
+# --- v2.0.7.478: tablo yoksa sayfa olusturup yeniden okur; veritabani yoksa hata yukari cikar
+say = {"hazir": 0}
+
+
+def _oku_sahte():
+    if not say["hazir"]:
+        raise RuntimeError("relation does not exist")
+    return {}
+
+
+dp.durum_oku, dp.sinyal_oku, dp.gunler_oku = _oku_sahte, lambda: None, lambda: []
+dp.tablolari_hazirla = lambda: say.update(hazir=say["hazir"] + 1)
+ok(sy.kayitlari_oku() == ({}, None, []) and say["hazir"] == 1, "eksik tablo sayfada olusturulur")
+ok(sy.kayitlari_oku() == ({}, None, []) and say["hazir"] == 1, "tablo varken yeniden hazirlanmaz")
+dp.tablolari_hazirla, say["hazir"] = lambda: None, 0
+try:
+    sy.kayitlari_oku()
+    ok(False, "hata yutulmamali")
+except RuntimeError:
+    ok(True, "")
 print(f"test_deneme_portfoy: {N[0]} kontrol gecti")

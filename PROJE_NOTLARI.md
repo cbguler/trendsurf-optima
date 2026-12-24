@@ -9670,3 +9670,7 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 - BIST pozisyonu temettu/bolunme icin Is Yatirim duzeltilmis serisiyle degerlenir (kaynak gecikirse ham kapanis, sonra kendini duzeltir). Bostaki nakit para piyasasi fonlarinin ortanca getirisiyle isler. Vergi hesaba katilmaz.
 - DOGRULAMA: liste kodu geri testin 30 Kasim 2026 siralamasini aynen uretti (517 hisse, ilk 20 ayni sirada); motor 2023-2026'da geri testle ayni: ucuz_yukselen %284,0 / %283,7; Trend-Risk %606 / %587 (bostaki nakdin fonda bekletilme ayrintisi). test_deneme_portfoy.py 40 kontrol.
 - Geri test 3 aylikta tum baslangic aylarinin ortalamasini aldi (%327); burada tek takvim (Ocak/Nisan/Temmuz/Ekim) var, onun gecmis sonucu %284.
+
+## v2.0.7.478 - Deneme Portfoyleri tablolari (24 Aralik 2026, dal deneme-tablo)
+- Bahri: "Deneme portfoyu kayitlari su anda okunamiyor" mesaji. Tablo yokken ayni mesaj yerelde uretildi. OLASI neden (canli log gorulmedi): guncelleme uygulama acikken geldi, init_db bellekteki eski db.py ile calisti ve sonucu onbellege alindi.
+- Cozum: sayfa okuma hatasinda `dp.tablolari_hazirla()` (CREATE IF NOT EXISTS + RLS) calistirip bir kez daha okur; Reboot'a bagli degil.

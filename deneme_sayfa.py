@@ -86,13 +86,24 @@ def _portfoy(ad, d, fmt, isa):
                + (f"; hesaba geçmeyi bekleyen satış parası: {fmt(bek, 0)} TL." if bek > .5 else "."))
 
 
+def kayitlari_oku():
+    """(durum, sinyal, günlük değerler). v2.0.7.478: güncelleme uygulama açıkken gelince init_db eski db.py ile çalışmış
+    sayılabiliyor ve deneme_* tabloları oluşmuyor; okuma hata verirse tablolar burada oluşturulup bir kez daha okunur."""
+    oku = lambda: (dp.durum_oku(), dp.sinyal_oku(), dp.gunler_oku())
+    try:
+        return oku()
+    except Exception as e:
+        print(f"[deneme-sayfa] ilk okuma hatasi, tablolar hazirlaniyor: {type(e).__name__}: {str(e)[:120]}", flush=True)
+        dp.tablolari_hazirla()
+        return oku()
+
+
 def render(fmt, isa):
     st.title("Deneme Portföyleri")
     st.caption("Gerçek para yok. İki kural, 30.000 TL'yle ileriye dönük izlenir. Kararlar bir önceki günün kapanışıyla verilir, "
                "işlem ertesi işlem gününün kapanış fiyatından yazılır; geçmişe dönük kayıt yapılmaz.")
     try:
-        durum, sinyal = dp.durum_oku(), dp.sinyal_oku()
-        kayit = dp.gunler_oku()
+        durum, sinyal, kayit = kayitlari_oku()
     except Exception as e:
         st.warning("Deneme portföyü kayıtları şu anda okunamıyor.")
         print(f"[deneme-sayfa] okuma hatasi: {type(e).__name__}: {e}", flush=True)
