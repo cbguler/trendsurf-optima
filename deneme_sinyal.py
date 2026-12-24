@@ -30,10 +30,15 @@ ALANLAR = ("HGDG_TARIH", "HGDG_KAPANIS", "HGDG_HACIM", "SERMAYE", "PD", "HG_KAPA
 
 
 # ---------------------------------------------------------------- kaynaklar
+_yerel = threading.local()
+
+
 def _isy(yol, p, deneme=4):
+    if not hasattr(_yerel, "s"):
+        _yerel.s = requests.Session()             # baglanti yeniden kullanilir (kaynak yavas)
     for n in range(deneme):
         try:
-            r = requests.get(ISY + yol, headers={"User-Agent": H["User-Agent"]}, params=p, timeout=90)
+            r = _yerel.s.get(ISY + yol, headers={"User-Agent": H["User-Agent"]}, params=p, timeout=90)
             if r.status_code == 200:
                 return r.json().get("value") or []
         except Exception:
@@ -159,6 +164,12 @@ def sirala(fiyat, temel, sinyal_gunu):
     return X.sort_values("puan", ascending=False, kind="stable")
 
 
+def likit_mi(d):
+    """Son 60 islem gununun ortanca hacmi esigin ustunde mi (sirala ile ayni kosul)."""
+    hac = (d.H / d.USD.ffill()).iloc[-60:]
+    return hac.notna().sum() >= 40 and hac.median() >= MIN_HACIM_USD
+
+
 def ceyrekler(gun, n=8):
     """gun'den onceki son n ceyrek sonu [(yil, ay)], yeniden eskiye."""
     o, y, a = [], gun.year, ((gun.month - 1) // 3) * 3
@@ -172,7 +183,7 @@ def ceyrekler(gun, n=8):
     return o
 
 
-def uret(sinyal_gunu, tickerlar, isci=4, log=print):
+def uret(sinyal_gunu, tickerlar, isci=6, log=print):
     """Ham veriyi ceker ve listeyi uretir. Donen: (sirali DataFrame, bilgi sozlugu)."""
     sg = pd.Timestamp(sinyal_gunu)
     D = ceyrekler(sg.date())
@@ -180,7 +191,7 @@ def uret(sinyal_gunu, tickerlar, isci=4, log=print):
 
     def _bir(t):
         f = fiyat_cek(t, sg - pd.Timedelta(days=420), sg)
-        m = bilanco_cek(t, D) if f is not None and len(f) >= MIN_GUN else ("YOK", {})
+        m = bilanco_cek(t, D) if f is not None and len(f) >= MIN_GUN and likit_mi(f) else ("YOK", {})
         with kil:
             if f is None or m is None:
                 hata.append(t)
@@ -241,9 +252,10 @@ def main():
         print(f"[deneme-sinyal] {s[0]} listesi zaten var, cikiliyor")
         return 0
     X, b = uret(s[1], L)
+    adlar = dict(zip(u.Ticker.astype(str), u.Ad.astype(str)))
     if len(X) < 200:
         raise RuntimeError(f"siralanan hisse az: {len(X)}")
-    dp.sinyal_yaz(s[0], s[1], [{"ticker": t, "puan": round(float(r.puan), 4), "deg": round(float(r.deg), 3),
+    dp.sinyal_yaz(s[0], s[1], [{"ticker": t, "ad": adlar.get(t, t), "puan": round(float(r.puan), 4), "deg": round(float(r.deg), 3),
                                 "mom": round(float(r.mom), 3), "oyn": round(float(r.oyn), 3), "donem": r.donem}
                                for t, r in X.head(40).iterrows()], b)
     print(f"[deneme-sinyal] {s[0]} yazildi: {b}; ilk 10: {list(X.index[:10])}")
