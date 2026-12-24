@@ -143,3 +143,10 @@ jobs:
             git push origin main
             echo "CSV pushlandi"
           fi
+
+      # v2.0.7.477: deneme portfoyleri (gercek para yok). SON adim: veri push edildikten sonra calisir. Hata verirse is
+      # kirmizi biter (GitHub bildirimi gelir), guncellenen veri etkilenmez; 03:00 yedegi ayni gunu yeniden dener.
+      - name: Deneme portfoylerini isle
+        run: python deneme_portfoy.py
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL_SESSION }}

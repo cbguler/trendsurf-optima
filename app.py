@@ -264,7 +264,7 @@ from db import init_db
 # v1.8.2 - init_db'yi session basina 1 kez calistir (PostgreSQL roundtrip'leri pahali)
 @st.cache_resource(show_spinner=False)
 def _init_db_once():
-    # v2.0.7.471: yeni tablo (kullanici_kalip_ayar). Bu gövde değişince önbellek anahtarı da değişir, init_db bir kez daha çalışır.
+    # v2.0.7.471: yeni tablo (kullanici_kalip_ayar); v2.0.7.477: deneme_* tabloları. Bu gövde değişince önbellek anahtarı da değişir, init_db bir kez daha çalışır.
     init_db()
     return True
 
@@ -3515,6 +3515,8 @@ with st.sidebar:
 
     _yardim_etiket = "Admin El Kitabı" if _cur_user.get("is_admin") else "Kullanıcı El Kitabı"
     _pages_display = PAGES[:-1] + [_yardim_etiket]
+    if _cur_user.get("is_admin"):      # v2.0.7.477: yalniz yonetici gorur (gercek para yok, ileriye donuk test)
+        _pages_display.insert(2, "Deneme Portföyleri")
 
     # v2.0.7.272 (8 Eylul 2026, Bahri'nin bulgusu - "Sol barin tamamiyla
     # kaybolmasini istiyordum, bir parcasinin ve abidik yazilarin
@@ -9561,6 +9563,11 @@ elif page=="Abonelik":
     st.divider()
     if _cur_user:
         _KY.render(_cur_user)
+
+elif page=="Deneme Portföyleri":
+    if _cur_user.get("is_admin"):
+        import deneme_sayfa
+        deneme_sayfa.render(fmt_tr, fmt_tr_isaretli)
 
 elif page=="Yardım":
     is_admin = _cur_user.get("is_admin", False)

@@ -1,0 +1,32 @@
+name: Deneme Portfoyu Listesi
+
+# v2.0.7.477: deneme portfoyu 2'nin 3 aylik hisse listesi (deneme_sinyal.py). Gercek para yok.
+# Ocak/Nisan/Temmuz/Ekim'in 1'inde calisir; liste BIR KEZ yazilir, sonraki tetiklemeler "zaten var" deyip cikar.
+# GitHub zamanlamasi gecikebildigi/atlanabildigi icin 6 deneme var (UTC). Liste onceki ayin son kapanisiyla hesaplanir,
+# calisma saati sonucu degistirmez. Kaynak hatasinda is KIRMIZI biter, sonraki tetikleme yeniden dener.
+on:
+  schedule:
+    - cron: '23 2,8,14,20 1 1,4,7,10 *'
+    - cron: '23 4,14 2 1,4,7,10 *'
+  workflow_dispatch:
+
+concurrency:
+  group: deneme-sinyal
+  cancel-in-progress: false
+
+jobs:
+  liste:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180     # Is Yatirim yavas: 24.12.2026 denemesinde istek basina 1-12 sn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bagimliliklari yukle
+        run: pip install --quiet pandas numpy requests psycopg2-binary
+      - name: Listeyi hesapla
+        run: python deneme_sinyal.py
+        env:
+          PYTHONUNBUFFERED: "1"
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL_SESSION }}
