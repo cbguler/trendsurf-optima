@@ -9674,3 +9674,8 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 ## v2.0.7.478 - Deneme Portfoyleri tablolari (24 Aralik 2026, dal deneme-tablo)
 - Bahri: "Deneme portfoyu kayitlari su anda okunamiyor" mesaji. Tablo yokken ayni mesaj yerelde uretildi. OLASI neden (canli log gorulmedi): guncelleme uygulama acikken geldi, init_db bellekteki eski db.py ile calisti ve sonucu onbellege alindi.
 - Cozum: sayfa okuma hatasinda `dp.tablolari_hazirla()` (CREATE IF NOT EXISTS + RLS) calistirip bir kez daha okur; Reboot'a bagli degil.
+
+## v2.0.7.479 - ENAG isi kirmizi: init_db pandas istiyordu (25 Aralik 2026, dal enag-duzelt)
+- Bahri: "ENAG Enflasyon izleme workflowlari surekli hata veriyor". Neden: v2.0.7.477'de `db.init_db` tablo tanimlarini pandas kullanan `deneme_portfoy.py`'den aliyordu; ENAG isinde pandas kurulu degil (ModuleNotFoundError). Birlestirmeden sonraki 313 calisma tarandi: yalniz ENAG etkilendi (25 Aralik 09:00 ve 09:18). Veri kaybi yok, Kasim orani (%1,74) kayitli.
+- Cozum: tanimlar hicbir sey import etmeyen `deneme_tablo.py`'de. ENAG isi yalniz requests + psycopg2 kurulu ortamda yerel olarak bastan sona calistirildi (cikis 0).
+- KURAL: init_db icinden cagirilan modul psycopg2 ve standart kutuphane disinda paket import EDEMEZ; `test_init_db_bagimlilik.py` denetler (eski kodla basarisiz oldugu goruldu).

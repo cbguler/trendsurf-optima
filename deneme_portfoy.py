@@ -199,18 +199,7 @@ def trend_risk_karari(d, gun, df):
 
 
 # ================================================================ veritabani
-TABLOLAR = ("deneme_durum", "deneme_gun", "deneme_islem", "deneme_sinyal")
-SQL = ("""CREATE TABLE IF NOT EXISTS deneme_durum (
-        ad TEXT PRIMARY KEY, durum TEXT NOT NULL, guncelleme TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
-       """CREATE TABLE IF NOT EXISTS deneme_gun (
-        tarih DATE NOT NULL, ad TEXT NOT NULL, deger DOUBLE PRECISION NOT NULL, PRIMARY KEY (tarih, ad))""",
-       """CREATE TABLE IF NOT EXISTS deneme_islem (
-        id SERIAL PRIMARY KEY, portfoy TEXT NOT NULL, tarih DATE NOT NULL, islem TEXT NOT NULL, kategori TEXT NOT NULL,
-        ticker TEXT NOT NULL, adet DOUBLE PRECISION NOT NULL, fiyat DOUBLE PRECISION NOT NULL,
-        tutar DOUBLE PRECISION NOT NULL, masraf DOUBLE PRECISION NOT NULL, kar_zarar DOUBLE PRECISION, neden TEXT)""",
-       """CREATE TABLE IF NOT EXISTS deneme_sinyal (
-        donem TEXT PRIMARY KEY, sinyal_gunu DATE NOT NULL, liste TEXT NOT NULL, bilgi TEXT,
-        uretim TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+from deneme_tablo import SQL, TABLOLAR  # noqa: E402  (tanimlar ayri dosyada: db.init_db pandas'siz islerde de calisir)
 
 
 def tablolari_hazirla():

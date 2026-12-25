@@ -1308,9 +1308,9 @@ def _init_db_bir_kez():
     # v2.0.7.342: yeni tablolar olusturulurken AYNI ANDA RLS'e eklendi -
     # v2.0.7.333'teki guvenlik acigi (yeni tablo olusturulup bu listeye
     # eklenmeyi UNUTMA) burada TEKRARLANMAMASI icin.
-    # v2.0.7.477: deneme portfoyleri (gercek para yok; tanimlar deneme_portfoy.SQL, gece isi ile AYNI). RLS listesinde;
+    # v2.0.7.477: deneme portfoyleri (gercek para yok; tanimlar deneme_tablo.SQL, gece isi ile AYNI). RLS listesinde;
     # PostgREST izni (grant) BILEREK verilmedi: uygulama ve gece isi dogrudan Postgres baglantisi kullanir.
-    from deneme_portfoy import SQL as _DENEME_SQL
+    from deneme_tablo import SQL as _DENEME_SQL
     for _q in _DENEME_SQL:
         c.execute(_q)
 
