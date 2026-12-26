@@ -88,6 +88,22 @@ ok(yakin(dp.toplam(u), T - sum(x["masraf"] for x in isl)), "yenilemede deger yal
 dp.ucuz_yukselen_isle(u, "2027-04-02", {"BIST|H0": {"f": 8.0}}, s2)
 ok("BIST|H0" not in u["poz"] and u["kalan"] == [], "ertesi gun satilir")
 
+# --- kiyaslar: hepsi ayni gun 30.000 TL'den baslar; eksik fiyatla deneme baslamaz (v2.0.7.480: AFA dahil)
+_kf, dp.trend_risk_karari = {"v": 1.0}, lambda d, gun, df: d.update(emir={"karar": gun, "sat": [], "hedef": []})
+_ham = lambda df, gun: {**{a: 10.0 * _kf["v"] for a in dp.FIYAT_KIYAS}, "ppf": {}}
+_is = lambda gun, durum, ham=_ham: dp.gunu_isle(gun, None, durum, None, True, fiyat_f=lambda *a: {}, kiyas_f=ham, valor_gun=VAL)
+_d = _is("2026-12-31", {})[0]
+try:
+    _is("2027-01-04", __import__("copy").deepcopy(_d), lambda df, gun: {**_ham(df, gun), dp.AMERIKA_AD: None})
+    ok(False, "eksik kiyas fiyatiyla baslamamali")
+except RuntimeError as e:
+    ok(dp.AMERIKA_AD in str(e), "eksik kiyas fiyatinda deneme baslamaz, ertesi calismada yeniden denenir")
+_d, _v, _ = _is("2027-01-04", _d)
+ok(all(yakin(_v[a], 30000) for a in dp.KIYASLAR), "butun kiyaslar ilk gun 30.000 TL")
+_kf["v"] = 1.1
+_, _v, _ = _is("2027-01-05", _d)
+ok(yakin(_v[dp.AMERIKA_AD], 33000) and set(dp.FIYAT_KIYAS) < set(dp.KIYASLAR), "Amerika hisse fonu fiyatiyla ilerler")
+
 # --- para piyasasi carpani
 ok(yakin(dp.ppf_carpani({c: 1.0 for c in "abcdef"}, {**{c: 1.001 for c in "abcde"}, "f": 9.0}), 1.001), "aykiri fon atilir")
 ok(dp.ppf_carpani({}, {"a": 1.0}) == 1.0, "ilk gun carpani 1")
@@ -109,6 +125,7 @@ ok(o["T3Z"] == 45. and np.isnan(o["T3DF"]) and np.isnan(o["borc"]), "bankada yal
 import types  # noqa: E402
 sys.modules.setdefault("streamlit", types.ModuleType("streamlit"))
 import deneme_sayfa as sy  # noqa: E402
+ok(set(dp.KIYASLAR) <= set(sy.RENK), "her kiyasin rengi var")
 o, ay = sy.enag_serisi({"2027-01": 5.0, "2027-02": 3.0}, "2027-01-04", "2027-02-20")
 ok(len(o) == 2 and yakin(o[-1][1], 31500) and ay == "Ocak 2027", "bitmemis ay yazilmaz")
 o, ay = sy.enag_serisi({"2027-01": 5.0}, "2027-01-04", "2027-03-20")

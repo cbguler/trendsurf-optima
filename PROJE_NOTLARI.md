@@ -9679,3 +9679,9 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 - Bahri: "ENAG Enflasyon izleme workflowlari surekli hata veriyor". Neden: v2.0.7.477'de `db.init_db` tablo tanimlarini pandas kullanan `deneme_portfoy.py`'den aliyordu; ENAG isinde pandas kurulu degil (ModuleNotFoundError). Birlestirmeden sonraki 313 calisma tarandi: yalniz ENAG etkilendi (25 Aralik 09:00 ve 09:18). Veri kaybi yok, Kasim orani (%1,74) kayitli.
 - Cozum: tanimlar hicbir sey import etmeyen `deneme_tablo.py`'de. ENAG isi yalniz requests + psycopg2 kurulu ortamda yerel olarak bastan sona calistirildi (cikis 0).
 - KURAL: init_db icinden cagirilan modul psycopg2 ve standart kutuphane disinda paket import EDEMEZ; `test_init_db_bagimlilik.py` denetler (eski kodla basarisiz oldugu goruldu).
+
+## v2.0.7.480 - Deneme Portfoyleri: "Amerika hisse fonu (AFA)" kiyasi (26 Aralik 2026, dal deneme-kiyas-amerika)
+- Kaynak: Bahri'nin paylastigi Dunya haberi (Buffett'in kucuk yatirimciya onerisi: hisse secmeden, dusuk masrafli S&P 500 fonuna duzenli para). Bahri onayladi. Deneme BASLAMADAN eklendi; iki portfoyun kurallari degismedi.
+- 2023 basi - 22.12.2026 TL getirileri: S&P 500 temettulu x dolar kuru %451 (kuramsal, masrafsiz), AFA %430, ABE (S&P 500 emeklilik fonu) %360, para piyasasi %370, gram altin %443, BIST 100 (temettusuz) %98; 93 BIST kuralinin en iyisi %327. AFA/ABE baslangici 5 Ocak 2023 (fon verisi), digerleri 30 Aralik 2022.
+- Baslangic gunu AFA fiyati da zorunlu (altin, dolar, BIST 100 gibi): eksikse deneme o gun baslamaz, sonraki calismada yeniden denenir.
+- Acik fikirler (onay bekliyor): aylik duzenli birikim hesabi (enflasyon dusulmus), fon masrafinin gosterimi, AV 1 Ocak calismasinda S&P 500 / dunya ETF kiyasi.

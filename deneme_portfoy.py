@@ -22,7 +22,9 @@ YUKSEK = {"TEFAS": .15, "DOVIZ": .08, "MADEN": .12, "BIST": .45, "KRIPTO": .20} 
 MALIYET = {"BIST": .002, "KRIPTO": .002, "DOVIZ": .005, "MADEN": .01, "TEFAS": 0.0}
 SAT_ORAN = .98
 ADLAR = {"trend_risk": "Trend-Risk (Yüksek)", "ucuz_yukselen": "Ucuz + Yükselişte + Az Oynak"}
-KIYASLAR = ("Para piyasası fonu", "Gram altın", "BIST 100", "Dolar")
+AMERIKA_FON, AMERIKA_AD = "AFA", "Amerika hisse fonu (AFA)"      # v2.0.7.480: "hic ugrasmadan" alinabilen gercek fon
+FIYAT_KIYAS = ("Gram altın", "Dolar", "BIST 100", AMERIKA_AD)
+KIYASLAR = ("Para piyasası fonu", AMERIKA_AD, "Gram altın", "BIST 100", "Dolar")
 
 
 # ================================================================ motor (saf, ag/DB yok)
@@ -358,6 +360,7 @@ def kiyas_ham(df, gun):
             bist = None
     p = df[(df["Kategori"] == "TEFAS") & df["Tur"].fillna("").astype(str).str.contains("Para Piyasas", case=False)]
     return {"Gram altın": q("MADEN", "ALTIN_TRY"), "Dolar": q("DOVIZ", "USDTRY"), "BIST 100": bist,
+            AMERIKA_AD: q("TEFAS", AMERIKA_FON),
             "ppf": {str(t): float(f) for t, f in zip(p["Ticker"], p["Son_Fiyat"]) if f == f and f > 0}}
 
 
@@ -401,10 +404,10 @@ def gunu_isle(gun, df, durum, sinyal, acik, fiyat_f=fiyatlari_topla, kiyas_f=kiy
     fiyat = fiyat_f(ist, df, gun, elde)
     ham = kiyas_f(df, gun)
     if not ky["baz"]:                             # ilk alim gunu: kiyaslar ayni kapanistan baslar
-        eksik = [a for a in ("Gram altın", "Dolar", "BIST 100") if not ham.get(a)]
+        eksik = [a for a in FIYAT_KIYAS if not ham.get(a)]
         if eksik:
             raise RuntimeError(f"kiyas baslangic fiyati yok: {eksik}")
-        ky["baz"] = {a: ham[a] for a in ("Gram altın", "Dolar", "BIST 100")}
+        ky["baz"] = {a: ham[a] for a in FIYAT_KIYAS}
         ky["baz_gun"] = gun
         carp = 1.0
     else:

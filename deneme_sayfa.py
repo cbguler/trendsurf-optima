@@ -8,7 +8,7 @@ import streamlit as st
 import deneme_portfoy as dp
 
 RENK = {dp.ADLAR["trend_risk"]: "#1d4ed8", dp.ADLAR["ucuz_yukselen"]: "#c2410c", "Para piyasası fonu": "#0f766e",
-        "Gram altın": "#a16207", "BIST 100": "#6b7280", "Dolar": "#7c3aed", "ENAG enflasyonu": "#b91c1c"}
+        "Gram altın": "#a16207", "BIST 100": "#6b7280", "Dolar": "#7c3aed", dp.AMERIKA_AD: "#db2777", "ENAG enflasyonu": "#b91c1c"}
 AY = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
 
 
@@ -132,7 +132,8 @@ def render(fmt, isa):
     st.dataframe(_saga(pd.DataFrame(L), ["Değer (TL)", "Getiri", "En büyük düşüş"]), hide_index=True, width="stretch",
                  column_config=_sag("Değer (TL)", "Getiri", "En büyük düşüş"))
     _grafik(P, enag, fmt)
-    st.caption("ENAG çizgisi yalnız açıklanan aylarla ilerler. Alım satım masrafları düşülmüştür (hisse ve kripto %0,2, döviz "
+    st.caption("Amerika hisse fonu (AFA), TEFAS'ta alınabilen gerçek bir fondur: hiç seçim yapmadan elde tutulsaydı ne olurdu, onu "
+               "gösterir. ENAG çizgisi yalnız açıklanan aylarla ilerler. Alım satım masrafları düşülmüştür (hisse ve kripto %0,2, döviz "
                "%0,5, maden %1); vergi hesaba katılmaz. İlk aylardaki farklar şansa bağlı olabilir, karar için en az bir yıl gerekir.")
     st.divider()
     _portfoy("trend_risk", durum["trend_risk"], fmt, isa)
