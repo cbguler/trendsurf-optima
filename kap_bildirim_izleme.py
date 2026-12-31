@@ -55,6 +55,7 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import db
 from kap_client import KAP_SLUG_MAP, KAP_HEADERS
+from kap_ozet import ozetle
 
 # ══════════════════════════════════════════════════════════════
 # Bilinen ROUTINE (sık tekrar eden, genelde bilgilendirme dışı
@@ -126,7 +127,8 @@ _BILDIRIM_DESENI = re.compile(
 )
 
 
-def _yillik_bildirimleri_cek(mkk_member_oid: str, yil: int) -> list:
+def _yillik_bildirimleri_cek(mkk_member_oid: str, yil: int, ticker: str = "",
+                              esik_tarih=None) -> list:
     """Donus: [{"gonderen":..., "baslik":..., "tarih": datetime, "icerik_ozet":...}]
 
     NOT: KAP bu uc noktadan yaniti bir ZIP ARSIVI olarak donuyor - icinde
@@ -153,33 +155,21 @@ def _yillik_bildirimleri_cek(mkk_member_oid: str, yil: int) -> list:
         return []
 
     sonuc = []
-    for gonderen, baslik, tarih_str in _BILDIRIM_DESENI.findall(metin):
+    eslesmeler = list(_BILDIRIM_DESENI.finditer(metin))
+    for i, m in enumerate(eslesmeler):
+        gonderen, baslik, tarih_str = m.groups()
         try:
             tarih = datetime.datetime.strptime(tarih_str.strip(), "%d.%m.%Y %H:%M:%S")
         except ValueError:
             continue
-        # Icerik ozeti: "Gönderim Tarihi:"nden hemen sonraki kisim
-        # SADECE metadata (Bildirim Tipi, Yil, Periyot, Ilgili
-        # Sirketler/Fonlar) - GERCEK aciklama metni "Bildirim İçeriği"
-        # basligindan SONRAKI "Açıklamalar" alt basligindan sonra
-        # geliyor (CANLI test sirasinda bulundu - "Açıklamalar" kelimesi
-        # metinde İKİ KEZ geçiyor: once BOŞ bir tablo sütun başlığı
-        # olarak, sonra GERÇEK içeriğin hemen öncesinde - ilkini almak
-        # sadece metadata veriyordu, "Bildirim İçeriği" çapa olarak
-        # kullanılınca ikincisi doğru yakalanıyor).
-        idx = metin.find(f"Gönderim Tarihi:{tarih_str}")
+        # v2.0.7.481 (31 Aralik 2026, Bahri'nin bulgusu - "aciklamalar anlamsiz gorunuyor"): eskiden ilk 6000
+        # karakterlik HTML parcasina bakiliyordu; bicim kodlari ve form basliklari bu siniri doldurunca gercek
+        # aciklamaya hic ulasilmiyordu ("Pay Alim Satim Bilgileri </"). Artik bildirimin TAMAMI (bir sonraki
+        # bildirimin basligina kadar) kap_ozet.ozetle ile okunuyor. Eski bildirimler ozetlenmez (kullanilmiyor).
         icerik_ozet = ""
-        if idx >= 0:
-            parca = metin[idx:idx + 6000]
-            icerik_idx = parca.find("Bildirim İçeriği")
-            if icerik_idx >= 0:
-                parca = parca[icerik_idx + len("Bildirim İçeriği"):]
-                aciklama_idx = parca.find("Açıklamalar")
-                if aciklama_idx >= 0:
-                    parca = parca[aciklama_idx + len("Açıklamalar"):]
-            duz = re.sub(r"<[^>]+>", " ", parca)
-            duz = re.sub(r"\s+", " ", duz).strip()
-            icerik_ozet = duz[:600]
+        if esik_tarih is None or tarih >= esik_tarih:
+            son = eslesmeler[i + 1].start() if i + 1 < len(eslesmeler) else len(metin)
+            icerik_ozet = ozetle(metin[m.end():son], ticker, baslik.strip())
         sonuc.append({
             "gonderen": gonderen.strip(),
             "baslik": baslik.strip(),
@@ -208,7 +198,7 @@ def _calistir_asil():
 
     cache = _oid_cache_yukle()
     yil = datetime.datetime.now().year
-    esik_tarih = datetime.datetime.now() - datetime.timedelta(hours=36)
+    esik_tarih = datetime.datetime.now() - datetime.timedelta(hours=84)     # ekran 72 saat gosterir; o araliktaki kayitlarin ozeti de guncel kalsin
 
     toplam_yeni = 0
     for ticker in tickerlar:
@@ -217,7 +207,10 @@ def _calistir_asil():
             print(f"[kap_bildirim_izleme] {ticker}: mkkMemberOid bulunamadi, atlaniyor.")
             continue
 
-        bildirimler = _yillik_bildirimleri_cek(oid, yil)
+        # KAP dosyasi yil bazli: yilin ilk gunlerinde pencere gecen yila sarkar, o yilin dosyasi da okunur.
+        bildirimler = []
+        for y in range(esik_tarih.year, yil + 1):
+            bildirimler += _yillik_bildirimleri_cek(oid, y, ticker, esik_tarih)
         yeni_sayisi = 0
         for b in bildirimler:
             if b["tarih"] < esik_tarih:
@@ -230,7 +223,7 @@ def _calistir_asil():
             if eklendi:
                 yeni_sayisi += 1
         print(f"[kap_bildirim_izleme] {ticker}: {len(bildirimler)} bildirim tarandi, "
-              f"{yeni_sayisi} yeni/guncellendi (36 saatlik pencere).")
+              f"{yeni_sayisi} yeni/guncellendi (84 saatlik pencere).")
         toplam_yeni += yeni_sayisi
         time.sleep(1)  # KAP'a nazik davran - ardisik hizli istek yok
 

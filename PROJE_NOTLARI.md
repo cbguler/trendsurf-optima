@@ -9685,3 +9685,10 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 - 2023 basi - 22.12.2026 TL getirileri: S&P 500 temettulu x dolar kuru %451 (kuramsal, masrafsiz), AFA %430, ABE (S&P 500 emeklilik fonu) %360, para piyasasi %370, gram altin %443, BIST 100 (temettusuz) %98; 93 BIST kuralinin en iyisi %327. AFA/ABE baslangici 5 Ocak 2023 (fon verisi), digerleri 30 Aralik 2022.
 - Baslangic gunu AFA fiyati da zorunlu (altin, dolar, BIST 100 gibi): eksikse deneme o gun baslamaz, sonraki calismada yeniden denenir.
 - Acik fikirler (onay bekliyor): aylik duzenli birikim hesabi (enflasyon dusulmus), fon masrafinin gosterimi, AV 1 Ocak calismasinda S&P 500 / dunya ETF kiyasi.
+
+### v2.0.7.481 (31 Aralik 2026) - KAP bildirim kutusunda okunur ozet
+- **Bulgu (Bahri):** "KAP bildirimlerinden bazilarinin aciklamalari cok anlamsiz gorunuyor, iki cumle de olsa ozet icerseler daha iyi." Ornek: MHRGY "Pay Alim Satim Bilgileri </", ENERY form basliklari.
+- **Neden:** toplayici bildirimin ilk 6000 karakterlik HTML'ine bakiyordu; bicim kodlari ve form basliklari siniri dolduruyor, asil aciklamaya ulasilmiyordu.
+- **Yapilan:** `kap_ozet.py` (standart kutuphane): bildirimin tamamindan 1-3 cumle SECER ("Ek Aciklamalar"/"Aciklamalar"; saygi, beyan, Ingilizce kopya atilir; toplu MKK/Borsa listelerinde yalniz hissenin satiri). Yapay zeka YOK, cumle yeniden yazilmaz. `kap_bildirim_izleme.py` 84 saatlik pencere + yil basinda gecen yilin dosyasi; `db.kap_bildirim_ekle` var olan kaydin ozetini gunceller (tespit_tarihi korunur); `app.py` eski ham metni gostermez, tarihleri Turkce yazar, kutu basligindaki simge kaldirildi.
+- **Dogrulama:** 21 hissenin 2026 bildirimleri (~1.800, devre kesici haric): ozetteki rakamlarin tamami bildirim metninde aynen var; bos kalanlar yalniz form turleri (Sirket Genel Bilgi Formu, Katilim Finansi, Finansal Takvim'in bir kismi). Test: `test_kap_ozet.py` 12.
+- **Sinir:** cok uzun tek cumleler 900 karakterde kesilir; bilgi yalniz ekteki PDF'teyse ozet "ekte yer almaktadir" der.

@@ -1725,15 +1725,18 @@ def kap_bildirim_ekle(ticker: str, kap_baslik: str, gonderen: str,
                        gonderim_tarihi, icerik_ozet: str, onemli_mi: bool = True) -> bool:
     """kap_bildirim_izleme.py her yeni bildirim icin bunu cagirir. UNIQUE
     kisitlamasi (ticker, gonderim_tarihi, kap_baslik) sayesinde ayni
-    bildirim tekrar tekrar eklenmez - ON CONFLICT DO NOTHING ile
-    sessizce atlanir, hata FIRLATMAZ."""
+    bildirim tekrar tekrar eklenmez. v2.0.7.481: kayit varsa yalniz ozet
+    metni degistiyse guncellenir (tespit_tarihi degismez, bildirim yeniden
+    "yeni" sayilmaz)."""
     try:
         conn = get_conn()
         conn.execute(
             "INSERT INTO kap_bildirim_takip "
             "(ticker, kap_baslik, gonderen, gonderim_tarihi, icerik_ozet, onemli_mi) "
             "VALUES (?,?,?,?,?,?) "
-            "ON CONFLICT (ticker, gonderim_tarihi, kap_baslik) DO NOTHING",
+            "ON CONFLICT (ticker, gonderim_tarihi, kap_baslik) DO UPDATE "
+            "SET icerik_ozet = EXCLUDED.icerik_ozet "
+            "WHERE kap_bildirim_takip.icerik_ozet IS DISTINCT FROM EXCLUDED.icerik_ozet",
             (ticker.upper(), kap_baslik, gonderen, gonderim_tarihi, icerik_ozet, bool(onemli_mi)))
         conn.commit()
         conn.close()

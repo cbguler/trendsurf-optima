@@ -4186,80 +4186,32 @@ except Exception:
     _yeni_kap_bildirimleri = []
 
 
-def _kap_icerik_temizle(metin: str, baslik: str = "") -> str:
-    """v2.0.7.307 (15 Eylul 2026, O&M4, Bahri'nin bulgusu - "yazılar
-    okunmuyor"): kap_bildirim_izleme.py'nin ham metinden cektigi ozet,
-    KAP'in kendi form alanlarini (Gonderim Tarihi/Bildirim Tipi/Yil/
-    Periyot/Ilgili Sirketler/Ilgili Fonlar/Yapilan Aciklama Guncelleme
-    mi? vb.) OLDUGU GIBI iceriyordu - bunlar zaten UI'da ayri ayri
-    gosteriliyor ya da hicbir bilgi degeri tasimiyor. Bu etiketler
-    bildirim TURUNE gore FARKLI SIRADA/bicimde gelebiliyor (CATES'te
-    parantezli liste, AKFGY'de virgullu duz liste gibi) - bu yuzden
-    ANCHOR/konum bazli degil, HER YERDE eslesen REGEX temizligi
-    kullaniliyor. Zaten Supabase'de saklanmis ESKI kayitlar icin de
-    (yeniden tarama beklemeden) calisir, cunku bu fonksiyon GOSTERIM
-    ANINDA calisiyor."""
-    if not metin:
-        return metin
+def _kap_icerik_temizle(metin: str) -> str:
+    """v2.0.7.481: ozet artik kap_ozet.ozetle'den cumle olarak gelir; burada yalniz tarihler Turkce yazilir ve markdown
+    isaretleri etkisizlestirilir. Eski surumden kalan ham form metni (anlamsiz basliklar) gosterilmez."""
     import re
-    if baslik:
-        metin = metin.replace(baslik, "", 1)
-    desenler = [
-        r"Gönderim Tarihi:\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2}:\d{2}",
-        r"Bildirim Tipi:\S*",
-        r"\bYıl:\s*",
-        r"\bPeriyot:\s*",
-        r"İlgili Şirketler\s*\[[^\]]*\]",
-        r"İlgili Şirketler\s+(?:[A-ZÇĞİÖŞÜ0-9]+(?:,\s*)?)+(?=\s|$)",
-        r"İlgili Fonlar\s*\[[^\]]*\]",
-        r"Yapılan Açıklama (?:Güncelleme|Düzeltme) mi\?\s*(?:Evet|Hayır)\s*(?:\((?:Yes|No)\))?",
-        r"Konuya İlişkin Daha Önce Yapılan Açıklamanın Tarihi\s*-?\s*"
-        r"(?:\d{2}\.\d{2}\.\d{4}(?:\s+\d{2}:\d{2}:\d{2})?)?",
-        r"\bBildirim İçeriği\b",
-        r"\bAçıklamalar\b",
-    ]
-    for desen in desenler:
-        metin = re.sub(desen, " ", metin)
-    metin = re.sub(r"\s+", " ", metin).strip()
-    # v2.0.7.307: metnin ICINDEKI tarihler de ("15/09/2026 tarihli
-    # islemlerden...") Turkce formata cevriliyor - sadece basliktaki
-    # tek tarih degil, aciklama govdesindeki TUM tarihler. NOT:
-    # _tarih_tr() SADECE ISO ("YYYY-MM-DD") string'leri anliyor -
-    # buradaki tarihler GG.AA.YYYY oldugu icin ONCE elle parse edilip
-    # SONRA _tarih_tr()'e ISO olarak veriliyor (ilk denemede bu adim
-    # atlanip dogrudan _tarih_tr'e GG.AA.YYYY verilmisti, sessizce
-    # HICBIR SEY CEVRILMEMISTI - bu, testte fark edildi).
-    def _icteki_tarih_cevir(eslesme):
+    metin = (metin or "").strip()
+    if not metin or re.search(r"^(Özet Bilgi|Pay Alım Satım Bilgileri)|Yapılan Açıklama \w+ ?mi ?\?|Bildirim Tipi:|Gönderim Tarihi:|</?$", metin):
+        return ""
+
+    def _icteki_tarih_cevir(eslesme):       # _tarih_tr yalniz ISO metni anlar
         try:
             g, a, y = re.split(r"[./]", eslesme.group(0))
             return _tarih_tr(f"{y}-{a}-{g}")
         except Exception:
             return eslesme.group(0)
-    metin = re.sub(r"\d{2}[./]\d{2}[./]\d{4}", _icteki_tarih_cevir, metin)
-    # Basliktan hemen sonra kalan yalniz "Türkçe" dil isaretini at.
-    metin = re.sub(r"^Türkçe\s+", "", metin)
-    return metin
+    metin = re.sub(r"(?<![\d./])\d{2}[./]\d{2}[./]\d{4}(?![\d/])", _icteki_tarih_cevir, metin)
+    return re.sub(r"([*_$~`\[\]])", r"\\\1", metin)
 
 
 _onemli_kap_bildirimleri = [b for b in _yeni_kap_bildirimleri if b.get("onemli_mi")]
 if _onemli_kap_bildirimleri:
     with st.expander(
-        f"📋 **Portföyünüzdeki hisselerle ilgili {len(_onemli_kap_bildirimleri)} yeni "
+        f"**Portföyünüzdeki hisselerle ilgili {len(_onemli_kap_bildirimleri)} yeni "
         f"KAP bildirimi var** (son 72 saat)", expanded=False
     ):
-        # v2.0.7.308 (15 Eylül 2026, O&M4, Bahri'nin bulgusu - "yine silik
-        # yazılı ve küçük fontlu, cümle de yarıda kesiliyor, gerekirse
-        # linkine tıklayıp tam habere gitmek gerekli"): v2.0.7.307
-        # SADECE metnin İÇERİĞİNİ temizlemişti - GÖSTERİM ŞEKLİ ayrı bir
-        # sorunmuş. `st.caption()` Streamlit'te BİLEREK küçük/soluk stil
-        # kullanıyor (ikincil bilgi için tasarlanmış) - normal `st.markdown`
-        # ile değiştirildi. Kesme noktası da artık rastgele 400. karakter
-        # DEĞİL, mümkünse bir CÜMLE SONU (". ") - böylece kelimenin
-        # ortasında kesilmiyor. Tam metin için KAP linki: her bildirime
-        # özel bir bağlantı KAP'ın verisinde YOK (sadece bazı bildirimler
-        # BAŞKA bir bildirime capraz referans veriyor, hepsinde değil) -
-        # bu yüzden dürüstçe şirketin KAP'taki TAM bildirim listesine
-        # (özel bir bildirime değil) bağlantı veriliyor.
+        # Metin st.markdown ile normal boyutta yazilir (st.caption soluk ve kucuk). Bildirime ozel baglanti bu veri
+        # kaynaginda yok; sirketin KAP'taki tam bildirim listesine baglanti verilir. Ozet: kap_ozet.py (v2.0.7.481).
         from kap_client import KAP_SLUG_MAP
 
         for _b in _onemli_kap_bildirimleri:
@@ -4267,16 +4219,8 @@ if _onemli_kap_bildirimleri:
                 f"**{_b['ticker']}** — {_b['kap_baslik']} "
                 f"({_b['gonderen']}, {_tarih_tr(_b['gonderim_tarihi'])})"
             )
-            _temiz_ozet = _kap_icerik_temizle(_b.get("icerik_ozet", ""), _b.get("kap_baslik", ""))
-            if _temiz_ozet:
-                _sinir = 600
-                if len(_temiz_ozet) > _sinir:
-                    _kesme = _temiz_ozet.rfind(". ", 0, _sinir)
-                    _goster = (_temiz_ozet[:_kesme + 1] if _kesme > 200
-                               else _temiz_ozet[:_sinir]) + " (…)"
-                else:
-                    _goster = _temiz_ozet
-                st.markdown(_goster)
+            _temiz_ozet = _kap_icerik_temizle(_b.get("icerik_ozet", ""))
+            st.markdown(_temiz_ozet or "Bu bildirimde kısa bir açıklama metni yok; ayrıntısı KAP'taki bildirimde.")
             _slug_url = KAP_SLUG_MAP.get(_b["ticker"])
             if _slug_url:
                 _slug = _slug_url.rstrip("/").split("/")[-1]
