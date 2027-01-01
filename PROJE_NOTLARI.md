@@ -9692,3 +9692,8 @@ ENAG: 29,71 / 25,96 / 7,42. En buyuk dusus tum kosularda -%6,4 ile -%14,8 arasi.
 - **Yapilan:** `kap_ozet.py` (standart kutuphane): bildirimin tamamindan 1-3 cumle SECER ("Ek Aciklamalar"/"Aciklamalar"; saygi, beyan, Ingilizce kopya atilir; toplu MKK/Borsa listelerinde yalniz hissenin satiri). Yapay zeka YOK, cumle yeniden yazilmaz. `kap_bildirim_izleme.py` 84 saatlik pencere + yil basinda gecen yilin dosyasi; `db.kap_bildirim_ekle` var olan kaydin ozetini gunceller (tespit_tarihi korunur); `app.py` eski ham metni gostermez, tarihleri Turkce yazar, kutu basligindaki simge kaldirildi.
 - **Dogrulama:** 21 hissenin 2026 bildirimleri (~1.800, devre kesici haric): ozetteki rakamlarin tamami bildirim metninde aynen var; bos kalanlar yalniz form turleri (Sirket Genel Bilgi Formu, Katilim Finansi, Finansal Takvim'in bir kismi). Test: `test_kap_ozet.py` 12.
 - **Sinir:** cok uzun tek cumleler 900 karakterde kesilir; bilgi yalniz ekteki PDF'teyse ozet "ekte yer almaktadir" der.
+
+### v2.0.7.482 (1 Ocak 2027) - Deneme Portfoyleri: "borsa kapali" karari iki kaynaktan
+- **Bulgu:** 31 Aralik karari 1 Ocak 06:21'deki ilk calismada kaydedildi; 07:41'deki yedek calisma ayni gun icin "BIST kapali" yazdi. Nedeni: tek kaynak (borsapy) cevap vermeyince "kapali" sayiliyordu. Zarar yok, ama ilk alim gununde olsaydi alimlar sessizce bir gun kayardi.
+- **Yapilan:** `borsa_acik_mi` (borsapy + Is Yatirim): biri gunu iceriyorsa acik; ikisi de cevap verip icermiyorsa kapali; aksi halde is hata verir (kirmizi + e-posta), yedek calisma yeniden dener. Alinacak hissenin fiyati borsapy'de yoksa Is Yatirim ham kapanisi. Deneme KURALLARI degismedi.
+- 3 aylik hisse listesi 1 Ocak'ta yazildi (502 hisse, hata 0, son fiyat 31.12.2026).

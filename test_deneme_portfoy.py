@@ -154,4 +154,20 @@ try:
     ok(False, "hata yutulmamali")
 except RuntimeError:
     ok(True, "")
+
+
+# --- borsa acik mi: iki kaynak (v2.0.7.482)
+def _patla(): raise RuntimeError("kaynak yok")
+
+
+G = ["2027-01-04", "2027-01-05"]
+ok(dp.borsa_acik_mi("2027-01-04", (_patla, lambda: G)) is True, "birinci kaynak cevap vermese de ikinci gunu iceriyorsa acik")
+ok(dp.borsa_acik_mi("2027-01-01", (lambda: G, lambda: G)) is False, "iki kaynak da cevap verip icermiyorsa kapali")
+ok(dp.borsa_acik_mi("2027-01-02", (_patla, _patla)) is False, "hafta sonu kaynaga sorulmaz")
+for kay in ((_patla, _patla), (_patla, lambda: ["2026-12-31"]), (lambda: [], lambda: ["2026-12-31"])):
+    try:
+        dp.borsa_acik_mi("2027-01-04", kay)
+        ok(False, "dogrulanamayan gun kapali sayilmamali")
+    except RuntimeError:
+        ok(True, "")
 print(f"test_deneme_portfoy: {N[0]} kontrol gecti")

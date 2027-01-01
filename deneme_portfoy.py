@@ -310,6 +310,40 @@ def bist_kapanis(ticker, gun):
     return None
 
 
+def borsa_acik_mi(gun, kaynaklar=None):
+    """O gun BIST seansi oldu mu? v2.0.7.482: iki bagimsiz kaynak (borsapy, Is Yatirim). Biri gunu iceriyorsa acik; ikisi de
+    cevap verip icermiyorsa kapali. Hafta sonu sorulmaz. Kaynak cevap vermiyorsa "kapali" SAYILMAZ, is hata verir
+    (1 Ocak 2027: borsapy bir an cevap vermeyince 31 Aralik 'kapali' gorunmustu; alim gununde olsa alimlar atlanirdi)."""
+    if datetime.date.fromisoformat(gun).weekday() >= 5:
+        return False
+
+    def _borsapy():
+        import borsapy as bp
+        h = bp.Ticker("THYAO").history(period="1mo")["Close"].dropna()
+        return [str(pd.Timestamp(t).date()) for t in h.index]
+
+    def _isyatirim():
+        import deneme_sinyal as ds
+        s = ds.fiyat_cek("THYAO", pd.Timestamp(gun) - pd.Timedelta(days=20), pd.Timestamp(gun))
+        return [] if s is None else [str(t.date()) for t in s.index]
+
+    cevap = 0
+    for f in kaynaklar or (_borsapy, _isyatirim):
+        for _ in range(3):
+            try:
+                gunler = f()
+            except Exception:
+                continue
+            if gunler:
+                cevap += 1
+                if gun in gunler:
+                    return True
+                break
+    if cevap < 2:
+        raise RuntimeError(f"{gun}: borsanin acik olup olmadigi dogrulanamadi ({cevap}/2 kaynak cevap verdi)")
+    return False
+
+
 def fiyatlari_topla(anahtarlar, df, gun, elde=()):
     """{k: {f, tavan, taban, duz}}: BIST gunun kapanisi (borsapy) + ELDEKI hisseler icin duzeltilmis seri (Is Yatirim);
     digerleri CSV fiyati."""
@@ -336,6 +370,8 @@ def fiyatlari_topla(anahtarlar, df, gun, elde=()):
             if b[1]:
                 r = b[0] / b[1] - 1
                 x["tavan"], x["taban"] = r >= .095, r <= -.095
+        if "f" not in x and k not in seri:        # v2.0.7.482: borsapy vermediyse alinacak hissenin fiyati da Is Yatirim'dan (ham kapanis)
+            seri[k] = ds.fiyat_cek(tic, pd.Timestamp(gun) - pd.Timedelta(days=20), pd.Timestamp(gun))
         s = seri.get(k)
         if s is not None and len(s):
             x["duz"] = {str(t.date()): (float(a), float(h)) for t, a, h in zip(s.index, s.K, s.HG) if h == h}
@@ -439,7 +475,7 @@ def main():
     df = uyari_katmanini_uygula(df)
     durum = durum_oku()
     s = sinyal_oku()
-    acik = bist_kapanis("THYAO", gun) is not None
+    acik = borsa_acik_mi(gun)
     r = gunu_isle(gun, df, durum, s, acik)
     if r is None:
         print(f"[deneme] {gun}: islenecek yeni gun yok (BIST {'acik' if acik else 'kapali'})")
