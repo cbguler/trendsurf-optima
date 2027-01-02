@@ -3185,6 +3185,12 @@ def get_bekleyen_tespitler(kullanici_id) -> list:
         # bakiyordu (farkli id = farkli haber makalesi oldugu icin bu
         # kontrolden GECIYORDU, red kalici olmuyordu). Artik AYRICA
         # "ayni kalip_key + reddedildi + son 24 saat" de eleniyor.
+        # v2.0.7.483 (2 Ocak 2027, Bahri'nin bulgusu - "defalarca onaylamama
+        # ragmen yine cikip duruyor"): ONAY icin ayni kural yoktu. Onaylanan
+        # kalip hala yururlukteyken (48 saat) ayni kaliptan gelen YENI haber
+        # bir daha sorulmaz: puan zaten uygulaniyor ve ikinci onay puani
+        # degistirmiyor (app.py kalibi bir kez sayar). Sure bitince olay
+        # suruyorsa yeniden sorulur.
         conn = get_conn()
         rows = conn.execute(
             "SELECT t1.id, t1.kalip_key, t1.siddet, t1.haber_basligi, "
@@ -3202,8 +3208,15 @@ def get_bekleyen_tespitler(kullanici_id) -> list:
             "  WHERE k2.kullanici_id = ? AND t2.kalip_key = t1.kalip_key "
             "  AND k2.karar = 'reddedildi' "
             "  AND k2.karar_zamani > now() - interval '24 hours'"
+            ") "
+            "AND NOT EXISTS ("
+            "  SELECT 1 FROM kullanici_tespit_karari k3 "
+            "  JOIN beklenti_otomatik_tespit t3 ON t3.id = k3.tespit_id "
+            "  WHERE k3.kullanici_id = ? AND t3.kalip_key = t1.kalip_key "
+            "  AND k3.karar = 'onaylandi' AND t3.siddet = 'Yüksek' "
+            "  AND t3.gecerlilik_bitis > now()"
             ")",
-            (kullanici_id, kullanici_id)
+            (kullanici_id, kullanici_id, kullanici_id)
         ).fetchall()
         if not rows:
             conn.close()

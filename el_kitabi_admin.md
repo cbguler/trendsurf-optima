@@ -473,7 +473,7 @@ kendi cron throttling'i aşılır.
 | health_check.yml            | Veri akışı sağlık kontrolü          | Her 30 dakika (GitHub cron)                    |
 | deneme_sinyal.yml           | Deneme portföyünün 3 aylık listesi  | Ocak/Nisan/Temmuz/Ekim'in 1'i ve 2'si (GitHub cron) |
 
-**Deneme Portföyleri (v2.0.7.477):** Gerçek para olmadan iki kural (Trend-Risk Yüksek ve "Ucuz + Yükselişte + Az Oynak") 30.000 TL'yle ileriye dönük izlenir. Sayfa yalnız yöneticiye görünür. Günlük hesap, gece çalışan update_data.yml'in son adımıdır; kurallar deneme sürerken değiştirilmez.
+**Deneme Portföyleri (v2.0.7.477):** Gerçek para olmadan üç kural (Trend-Risk Yüksek, "Ucuz + Yükselişte + Az Oynak" ve "Üçü Eşit": TMG, TTA, para piyasası) ayrı ayrı 30.000 TL'yle ileriye dönük izlenir. "Üçü Eşit" yılda bir kez, ilk işlem gününde eşitlenir. Sayfa yalnız yöneticiye görünür. Günlük hesap, gece çalışan update_data.yml'in son adımıdır; kurallar deneme sürerken değiştirilmez.
 
 ## 4.5 Güvenlik Notları
 

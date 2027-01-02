@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""v2.0.7.477 - Deneme portfoyleri (gercek para YOK): iki kural 31.12.2026 kapanisindan itibaren ileriye donuk izlenir.
+"""v2.0.7.477 - Deneme portfoyleri (gercek para YOK): uc kural 31.12.2026 kapanisindan itibaren ileriye donuk izlenir.
 
 1) trend_risk : uygulamanin Trend-Risk stratejisi, Yuksek risk, 10 varlik (geri_test/sim.py kurallari)
 2) ucuz_yukselen: "Ucuz + Yukseliste + Az Oynak" 10 BIST hissesi, 3 ayda bir yenilenir (deneme_sinyal.py)
+3) uc_esit    : v2.0.7.483; ucte bir dunya hisse fonu (TMG), ucte bir altin fonu (TTA), ucte bir para piyasasi; yilda bir esitlenir
 
 Karar her zaman ONCEKI gunun kapanisiyla verilir, islem SONRAKI islem gununun kapanisindan yazilir. Gecmise donuk kayit
 yapilmaz; gun atlanirsa bekleyen karar bir sonraki islem gununde uygulanir. Maliyet taraf basina: BIST/kripto %0,2,
@@ -21,7 +22,10 @@ VARLIK = 10
 YUKSEK = {"TEFAS": .15, "DOVIZ": .08, "MADEN": .12, "BIST": .45, "KRIPTO": .20}     # app.py RISK_W["Yüksek"]
 MALIYET = {"BIST": .002, "KRIPTO": .002, "DOVIZ": .005, "MADEN": .01, "TEFAS": 0.0}
 SAT_ORAN = .98
-ADLAR = {"trend_risk": "Trend-Risk (Yüksek)", "ucuz_yukselen": "Ucuz + Yükselişte + Az Oynak"}
+ADLAR = {"trend_risk": "Trend-Risk (Yüksek)", "ucuz_yukselen": "Ucuz + Yükselişte + Az Oynak",
+         "uc_esit": "Üçü Eşit (Dünya + Altın + Para Piyasası)"}
+# v2.0.7.483 (Bahri'nin onayi, 2 Ocak 2027). Para piyasasi payi ayri fon olarak ALINMAZ: nakitte durur ve para piyasasi fonlarinin ortanca getirisiyle isler.
+UC_ESIT = {"TEFAS|TMG": "İŞ PORTFÖY YABANCI HİSSE SENEDİ FONU", "TEFAS|TTA": "İŞ PORTFÖY ALTIN FONU"}
 AMERIKA_FON, AMERIKA_AD = "AFA", "Amerika hisse fonu (AFA)"      # v2.0.7.480: "hic ugrasmadan" alinabilen gercek fon
 FIYAT_KIYAS = ("Gram altın", "Dolar", "BIST 100", AMERIKA_AD)
 KIYASLAR = ("Para piyasası fonu", AMERIKA_AD, "Gram altın", "BIST 100", "Dolar")
@@ -188,6 +192,25 @@ def ucuz_yukselen_isle(d, gun, fiyat, sinyal):
         if adet > 0:
             _al(d, gun, k, ad, f, adet, islem, "Listede ilk 10")
     d["son_donem"] = sinyal["donem"]
+    return islem
+
+
+def uc_esit_isle(d, gun, fiyat, valor_gun):
+    """Her yilin ilk islem gununde TMG, TTA ve nakit (para piyasasi) ucte bire getirilir; yil icinde islem yok. Fonlardan birinin fiyati yoksa
+    ertesi islem gunu yeniden denenir. Satis parasi valor gununde nakde gecer; alim eldeki nakitle sinirlidir."""
+    yil = gun[:4]
+    if d["son_donem"] == yil or any(not (fiyat.get(k) or {}).get("f") for k in UC_ESIT):
+        return []
+    islem, hedef, neden = [], toplam(d) / 3, "İlk alım: üçte bir" if not d["poz"] else "Yıllık eşitleme"
+    for k in UC_ESIT:
+        if k in d["poz"] and d["poz"][k]["deger"] > hedef * 1.001:
+            _sat(d, gun, k, fiyat[k]["f"], islem, neden, oran=1 - hedef / d["poz"][k]["deger"], valor=valor_gun(k))
+    for k, ad in UC_ESIT.items():
+        eksik = hedef - (d["poz"][k]["deger"] if k in d["poz"] else 0)
+        adet = int(min(eksik, d["nakit"]) / fiyat[k]["f"])
+        if eksik > hedef * .001 and adet > 0:
+            _al(d, gun, k, ad, fiyat[k]["f"], adet, islem, neden)
+    d["son_donem"] = yil
     return islem
 
 
@@ -420,7 +443,8 @@ def gunu_isle(gun, df, durum, sinyal, acik, fiyat_f=fiyatlari_topla, kiyas_f=kiy
     if ilk:
         durum = {a: yeni_durum(a) for a in ADLAR}
         durum["kiyas"] = {"baz": None, "ppf": {}, "ppf_deger": BASLANGIC_TL, "son_gun": None}
-    tr, uy, ky = durum["trend_risk"], durum["ucuz_yukselen"], durum["kiyas"]
+    durum.setdefault("uc_esit", yeni_durum("uc_esit"))      # v2.0.7.483: 31 Aralik'ta kaydedilen durumda yoktu; karari sabit, alim ilk islem gununde
+    tr, uy, ue, ky = durum["trend_risk"], durum["ucuz_yukselen"], durum["uc_esit"], durum["kiyas"]
     if not acik:                                  # tatil: yalniz ilk kurulumda karar verilir
         if not ilk:
             return None
@@ -437,7 +461,7 @@ def gunu_isle(gun, df, durum, sinyal, acik, fiyat_f=fiyatlari_topla, kiyas_f=kiy
     ist = elde + [h["k"] for h in (tr["emir"] or {}).get("hedef", [])]
     if sinyal and sinyal["donem"] != uy["son_donem"]:
         ist += [_k("BIST", h["ticker"]) for h in sinyal["liste"][:25]]
-    fiyat = fiyat_f(ist, df, gun, elde)
+    fiyat = fiyat_f(ist + list(UC_ESIT), df, gun, elde)
     ham = kiyas_f(df, gun)
     if not ky["baz"]:                             # ilk alim gunu: kiyaslar ayni kapanistan baslar
         eksik = [a for a in FIYAT_KIYAS if not ham.get(a)]
@@ -451,11 +475,12 @@ def gunu_isle(gun, df, durum, sinyal, acik, fiyat_f=fiyatlari_topla, kiyas_f=kiy
     ky["ppf"] = {**ky["ppf"], **ham["ppf"]}
     ky["ppf_deger"] *= carp
     islem = {}
-    for ad, d in (("trend_risk", tr), ("ucuz_yukselen", uy)):
+    for ad, d in (("trend_risk", tr), ("ucuz_yukselen", uy), ("uc_esit", ue)):
         degerle(d, gun, fiyat, carp)
-        islem[ad] = trend_risk_isle(d, gun, fiyat, valor_gun) if ad == "trend_risk" else ucuz_yukselen_isle(d, gun, fiyat, sinyal)
+        islem[ad] = (trend_risk_isle(d, gun, fiyat, valor_gun) if ad == "trend_risk" else uc_esit_isle(d, gun, fiyat, valor_gun)
+                     if ad == "uc_esit" else ucuz_yukselen_isle(d, gun, fiyat, sinyal))
         d["son_gun"] = gun
-    deger = {ADLAR["trend_risk"]: toplam(tr), ADLAR["ucuz_yukselen"]: toplam(uy), "Para piyasası fonu": ky["ppf_deger"]}
+    deger = {ADLAR["trend_risk"]: toplam(tr), ADLAR["ucuz_yukselen"]: toplam(uy), ADLAR["uc_esit"]: toplam(ue), "Para piyasası fonu": ky["ppf_deger"]}
     for a, b in ky["baz"].items():
         if ham.get(a):
             deger[a] = BASLANGIC_TL * ham[a] / b
@@ -485,6 +510,8 @@ def main():
           + f" | islem {sum(len(x) for x in r[2].values())}")
     if r[1] and r[0]["ucuz_yukselen"]["son_donem"] is None:
         print("::warning::Deneme portfoyu: 3 aylik hisse listesi henuz yok, ikinci portfoy nakitte bekliyor")
+    if r[1] and r[0]["uc_esit"]["son_donem"] is None:
+        print("::warning::Deneme portfoyu: TMG ya da TTA fiyati yok, ucuncu portfoy nakitte bekliyor")
     return 0
 
 

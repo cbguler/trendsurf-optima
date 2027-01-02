@@ -12,6 +12,13 @@ import deneme_sinyal as ds
 N = [0]
 
 
+def sy_renk():
+    import types
+    sys.modules.setdefault("streamlit", types.ModuleType("streamlit"))
+    import deneme_sayfa
+    return deneme_sayfa.RENK
+
+
 def ok(c, m):
     if not c:
         print("BASARISIZ:", m)
@@ -103,6 +110,25 @@ ok(all(yakin(_v[a], 30000) for a in dp.KIYASLAR), "butun kiyaslar ilk gun 30.000
 _kf["v"] = 1.1
 _, _v, _ = _is("2027-01-05", _d)
 ok(yakin(_v[dp.AMERIKA_AD], 33000) and set(dp.FIYAT_KIYAS) < set(dp.KIYASLAR), "Amerika hisse fonu fiyatiyla ilerler")
+
+# --- v2.0.7.483: Ucu Esit (TMG + TTA + para piyasasi)
+_eski = __import__("copy").deepcopy(_is("2026-12-31", {})[0]); _eski.pop("uc_esit")      # 31 Aralik'ta kaydedilen gercek durumda yok
+_kf["v"] = 1.0
+_uf = {"TEFAS|TMG": {"f": 1.4424}, "TEFAS|TTA": {"f": .5565}}
+_ui = lambda gun, durum, f: dp.gunu_isle(gun, None, durum, None, True, fiyat_f=lambda *a: f, kiyas_f=_ham, valor_gun=lambda k: 3 if k.endswith("TMG") else 1)
+_d, _v, _isl = _ui("2027-01-04", _eski, _uf)
+_u = _d["uc_esit"]
+ok(len(_isl["uc_esit"]) == 2 and all(abs(p["deger"] - 10000) < 2 for p in _u["poz"].values()) and abs(_u["nakit"] - 10000) < 4 and yakin(_v[dp.ADLAR["uc_esit"]], 30000), "ilk islem gunu: ucte bir TMG, ucte bir TTA, ucte bir nakit; ilk gun 30.000 TL")
+_f2 = {"TEFAS|TMG": {"f": 1.4424 * 1.2}, "TEFAS|TTA": {"f": .5565 * .9}}
+_d, _v, _isl = _ui("2027-06-01", _d, _f2)
+ok(_isl["uc_esit"] == [] and abs(_v[dp.ADLAR["uc_esit"]] - 31000) < 3, "yil icinde islem yok, deger fon fiyatlariyla degisir")
+_d, _v, _isl = _ui("2028-01-03", _d, _f2)
+_u = _d["uc_esit"]
+ok([x["islem"] for x in _isl["uc_esit"]] == ["SAT", "AL"] and all(abs(p["deger"] - 31000 / 3) < 3 for p in _u["poz"].values()) and _u["nakit"] >= 0 and len(_u["bekleyen"]) == 1 and abs(dp.toplam(_u) - 31000) < 3, "yeni yilin ilk islem gunu esitlenir; satis parasi valorde bekler, toplam degismez")
+_d2, _v2, _isl2 = _ui("2027-01-04", __import__("copy").deepcopy(_is("2026-12-31", {})[0]), {"TEFAS|TMG": {"f": 1.0}})
+ok(_isl2["uc_esit"] == [] and _d2["uc_esit"]["son_donem"] is None and yakin(_v2[dp.ADLAR["uc_esit"]], 30000), "bir fonun fiyati yoksa alim ertesi gune kalir")
+_d2, _, _isl2 = _ui("2027-01-05", _d2, _uf)
+ok(len(_isl2["uc_esit"]) == 2 and set(dp.ADLAR.values()) <= set(sy_renk()), "ertesi gun alinir; her portfoyun rengi var")
 
 # --- para piyasasi carpani
 ok(yakin(dp.ppf_carpani({c: 1.0 for c in "abcdef"}, {**{c: 1.001 for c in "abcde"}, "f": 9.0}), 1.001), "aykiri fon atilir")

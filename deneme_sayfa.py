@@ -7,7 +7,7 @@ import streamlit as st
 
 import deneme_portfoy as dp
 
-RENK = {dp.ADLAR["trend_risk"]: "#1d4ed8", dp.ADLAR["ucuz_yukselen"]: "#c2410c", "Para piyasası fonu": "#0f766e",
+RENK = {dp.ADLAR["trend_risk"]: "#1d4ed8", dp.ADLAR["ucuz_yukselen"]: "#c2410c", dp.ADLAR["uc_esit"]: "#111827", "Para piyasası fonu": "#0f766e",
         "Gram altın": "#a16207", "BIST 100": "#6b7280", "Dolar": "#7c3aed", dp.AMERIKA_AD: "#db2777", "ENAG enflasyonu": "#b91c1c"}
 AY = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
 
@@ -69,7 +69,7 @@ def _sag(*sutunlar):
     return {c: st.column_config.TextColumn(c, alignment="right") for c in sutunlar}
 
 
-def _portfoy(ad, d, fmt, isa):
+def _portfoy(ad, d, fmt, isa, nakit_adi="Boştaki nakit"):
     st.subheader(dp.ADLAR[ad])
     if d["poz"]:
         L = []
@@ -82,7 +82,7 @@ def _portfoy(ad, d, fmt, isa):
         st.dataframe(_saga(t, ["Fiyat", "Değer (TL)", "K/Z %"]), hide_index=True, width="stretch",
                      height=38 + 35 * len(t), column_config=_sag("Fiyat", "Değer (TL)", "K/Z %"))
     bek = sum(b for _, b in d["bekleyen"])
-    st.caption(f"Boştaki nakit: {fmt(d['nakit'], 0)} TL (para piyasası fonu getirisiyle işler)"
+    st.caption(f"{nakit_adi}: {fmt(d['nakit'], 0)} TL (para piyasası fonu getirisiyle işler)"
                + (f"; hesaba geçmeyi bekleyen satış parası: {fmt(bek, 0)} TL." if bek > .5 else "."))
 
 
@@ -100,7 +100,7 @@ def kayitlari_oku():
 
 def render(fmt, isa):
     st.title("Deneme Portföyleri")
-    st.caption("Gerçek para yok. İki kural, 30.000 TL'yle ileriye dönük izlenir. Kararlar bir önceki günün kapanışıyla verilir, "
+    st.caption("Gerçek para yok. Üç kural, ayrı ayrı 30.000 TL'yle ileriye dönük izlenir. Kararlar bir önceki günün kapanışıyla verilir, "
                "işlem ertesi işlem gününün kapanış fiyatından yazılır; geçmişe dönük kayıt yapılmaz.")
     try:
         durum, sinyal, kayit = kayitlari_oku()
@@ -143,6 +143,11 @@ def render(fmt, isa):
     st.caption(f"Liste 3 ayda bir yenilenir; sıradaki yenileme: {_sonraki_yenileme(bugun)}."
                + (f" Son liste {pd.Timestamp(sinyal['gun']):%d.%m.%Y} kapanışıyla, {fmt((sinyal['bilgi'] or {}).get('evren'), 0)} "
                   "hisse sıralanarak çıkarıldı." if sinyal else ""))
+    if durum.get("uc_esit"):
+        st.divider()
+        _portfoy("uc_esit", durum["uc_esit"], fmt, isa, nakit_adi="Para piyasası payı")
+        st.caption("Üçte bir dünya hisse fonu (TMG), üçte bir altın fonu (TTA), üçte bir para piyasası. Seçim yapılmaz, yıl içinde işlem olmaz; "
+                   "paylar her yılın ilk işlem gününde yeniden eşitlenir.")
     with st.expander("Bütün işlemler"):
         r = dp.islemler_oku()
         if not r:
